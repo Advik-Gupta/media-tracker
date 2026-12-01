@@ -398,6 +398,7 @@ function sweepPages() {
   wanted.add("pages/account.html");
   wanted.add("pages/sharelist.html");
   wanted.add("pages/movies/view.html");
+  wanted.add("pages/movies/mine.html");
   wanted.add("pages/shows/view.html");
   wanted.add("pages/anime/view.html");
   for (const u of universes) {
@@ -472,6 +473,37 @@ for (const u of universes) {
   );
   pages++;
 }
+
+/* One shared page for every universe or list made on the site. It is the
+   normal universe page; myuniverses.js points it at ?id= before tracker.js. */
+writeHtml(
+  "pages/movies/mine.html",
+  render(uniTpl, {
+    mine: true,
+    vault: VAULTS.movie,
+    base: PAGE_BASE,
+    u: {
+      id: "",
+      name: "Loading…",
+      kind: "list",
+      page: {
+        eyebrow: "Your universe",
+        h1a: "",
+        h1b: "Loading…",
+        lede: "",
+        desc: "A universe or list you made.",
+        footer: "Made by you · synced with your progress",
+        filterLabel: "Decade",
+        sortLabels: {
+          watch: "Your order",
+          release: "Release date",
+          chrono: "Year",
+          relevance: "Tier",
+        },
+      },
+    },
+  }),
+);
 
 writeHtml(
   "pages/account.html",

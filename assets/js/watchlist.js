@@ -1,13 +1,10 @@
 (() => {
   const CATS = window.CATALOGUES || {};
   Store.migrateLinks();
-  const ALL = (typeof UNIVERSES !== "undefined" ? UNIVERSES : []).filter(
-    (u) => CATS[u.id],
-  );
   const UNI = {};
-  ALL.forEach((u) => {
-    UNI[u.id] = u;
-  });
+  (typeof UNIVERSES !== "undefined" ? UNIVERSES : [])
+    .filter((u) => CATS[u.id])
+    .forEach((u) => (UNI[u.id] = u));
 
   const el = {
     input: document.getElementById("wlInput"),
@@ -16,259 +13,49 @@
     empty: document.getElementById("wlEmpty"),
     count: document.getElementById("wlCount"),
     add: document.getElementById("wlAdd"),
+    sheet: document.getElementById("sheet"),
+    sheetBody: document.getElementById("sheetBody"),
+    sheetBackdrop: document.getElementById("sheetBackdrop"),
   };
   if (!el.input) return;
 
-  const esc = (s) =>
-    String(s).replace(
-      /[&<>"]/g,
-      (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c],
-    );
+  const esc = TitleSearch.esc;
+  const initials = TitleSearch.initials;
 
-  const initials = (t) =>
-    t
-      .replace(/^(The|A|An)\s+/i, "")
-      .split(/[\s:-–-]+/)
-      .filter(Boolean)
-      .slice(0, 2)
-      .map((w) => w[0])
-      .join("")
-      .toUpperCase();
+  /* ---------- adding ---------- */
 
-  const norm = (s) =>
-    s
-      .toLowerCase()
-      .replace(/&/g, "and")
-      .replace(/^(the|a|an)\s+/, "")
-      .replace(/[^a-z0-9]+/g, " ")
-      .trim();
-
-  const INDEX = [];
-  const seenRef = new Set();
-  Object.entries(CATS).forEach(([uni, cat]) => {
-    resolvedItems(cat).forEach((it) => {
-      if (it.alias) return;
-      const ref = progressRef(uni, it).join("/");
-      if (seenRef.has(ref)) return;
-      seenRef.add(ref);
-      const file = it.poster || (cat.posters && cat.posters[it.id]);
-      const poster = !file
-        ? null
-        : /^https?:\/\//.test(file) || file.startsWith("assets/")
-          ? file
-          : cat.imgDir + file;
-      INDEX.push({
-        uni,
-        id: it.film || it.id,
-        film: it.film || null,
-        title: it.title,
-        sub: it.sub || "",
-        year: (it.release || "").slice(0, 4),
-        mins: it.mins,
-        eps: it.eps,
-        link: it.link,
-        poster,
-        n: norm(it.title),
-      });
-    });
+  const search = TitleSearch.attach({
+    input: el.input,
+    box: el.sugg,
+    onPick: (p) => (p.source === "remote" ? addFromRemote(p) : addFromIndex(p)),
+    onEnter: () => addFreeText(),
+    isAdded: (p) => onList(p),
+    foot: (typed) =>
+      typed
+        ? `Click a match to link it &middot; or press Enter to add &ldquo;${esc(typed)}&rdquo; as a new entry`
+        : "",
   });
 
-  function search(q) {
-    const nq = norm(q);
-    if (nq.length < 2) return [];
-    const terms = nq.split(" ").filter(Boolean);
-
-    return INDEX.map((e) => {
-      const tokens = e.n.split(" ");
-      let score;
-
-      if (e.n === nq) score = 1000;
-      else if (e.n.startsWith(nq)) score = 800;
-      else if (e.n.includes(nq)) score = 600;
-      else {
-        let exact = 0;
-        const all = terms.every((t) => {
-          const hit = tokens.find(
-            (tok) => tok === t || (t.length >= 3 && tok.startsWith(t)),
-          );
-          if (hit === t) exact += 1;
-          return !!hit;
-        });
-        if (!all) return null;
-        score = 300 + exact * 40;
-      }
-      return { e, score: score - Math.abs(e.n.length - nq.length) * 0.4 };
-    })
-      .filter(Boolean)
-      .sort((a, b) => b.score - a.score)
-      .slice(0, 8)
-      .map((x) => x.e);
-  }
-
-  function exactMatch(q) {
-    const nq = norm(q);
-    return INDEX.find((e) => e.n === nq) || null;
-  }
-
-  let active = -1;
-  let current = [];
-
-  function renderSuggestions() {
-    const q = el.input.value;
-    const typed = q.trim();
-    current = search(q);
-    active = -1;
-
-    const localRows = current
-      .map(
-        (e, i) => `
-      <button class="wl-sugg" data-i="${i}">
-        <span class="wl-sugg-thumb${e.poster ? "" : " ph"}">
-          <span class="ph-init">${initials(e.title)}</span>
-          ${e.poster ? `<img src="${e.poster}" alt="" loading="lazy" onerror="this.closest('.wl-sugg-thumb').classList.add('ph');this.remove();">` : ""}
-        </span>
-        <span class="wl-sugg-text">
-          <b>${esc(e.title)}</b>
-          <small>${esc(e.sub ? e.sub + " · " : "")}${e.year} · ${esc((UNI[e.uni] || {}).name || e.uni)}</small>
-        </span>
-      </button>`,
-      )
-      .join("");
-
-    const known = new Set(current.map((e) => norm(e.title)));
-    const extra = remote.filter((r) => !known.has(norm(r.title)));
-
-    const remoteRows = extra
-      .map(
-        (r, i) => `
-      <button class="wl-sugg wl-remote" data-remote="${i}">
-        <span class="wl-sugg-thumb${r.poster ? "" : " ph"}">
-          <span class="ph-init">${initials(r.title)}</span>
-          ${r.poster ? `<img src="${r.poster}" alt="" loading="lazy" onerror="this.closest('.wl-sugg-thumb').classList.add('ph');this.remove();">` : ""}
-        </span>
-        <span class="wl-sugg-text">
-          <b>${esc(r.title)}</b>
-          <small>${r.year || "-"}${r.endYear ? `–${r.endYear}` : ""} · ${r.kind === "series" ? "Series" : "Film"}</small>
-        </span>
-        <span class="wl-sugg-cta">Add</span>
-      </button>`,
-      )
-      .join("");
-
-    const banner =
-      remoteState === "waiting" && typed.length >= 2
-        ? `<div class="wl-sugg-state">Searching in a moment…</div>`
-        : remoteState === "loading"
-          ? `<div class="wl-sugg-state loading"><i class="spinner"></i>Searching ratingraph…</div>`
-          : remoteState === "failed"
-            ? `<div class="wl-sugg-state">Could not reach ratingraph.</div>`
-            : remoteState === "done" && !extra.length && typed.length >= 2
-              ? `<div class="wl-sugg-state">Nothing else found.</div>`
-              : "";
-
-    if (!localRows && !remoteRows && !banner) {
-      el.sugg.hidden = true;
-      el.sugg.innerHTML = "";
-      return;
-    }
-
-    el.sugg.innerHTML =
-      localRows +
-      (remoteRows
-        ? `<div class="wl-sugg-head">Elsewhere</div>${remoteRows}`
-        : "") +
-      banner +
-      `<div class="wl-sugg-foot">Click a match to link it &middot; or press Enter to add
-         &ldquo;${esc(typed)}&rdquo; as a new entry</div>`;
-    el.sugg.hidden = false;
-  }
-
-  function remoteAt(i) {
-    const known = new Set(current.map((e) => norm(e.title)));
-    return remote.filter((r) => !known.has(norm(r.title)))[i];
-  }
-
-  function highlight() {
-    [...el.sugg.querySelectorAll(".wl-sugg")].forEach((b, i) =>
-      b.classList.toggle("active", i === active),
-    );
-  }
-
-  el.sugg.addEventListener("click", (ev) => {
-    const b = ev.target.closest(".wl-sugg");
-    if (!b) return;
-    if (b.dataset.remote !== undefined)
-      addFromRemote(remoteAt(Number(b.dataset.remote)));
-    else addFromIndex(current[Number(b.dataset.i)]);
-  });
-
-  const DEBOUNCE = 1500;
-  let remoteTimer = null;
-  let remoteAbort = null;
-  let remote = [];
-  let remoteState = "idle";
-
-  function scheduleRemote() {
-    clearTimeout(remoteTimer);
-    if (remoteAbort) remoteAbort.abort();
-
-    const q = el.input.value.trim();
-    remote = [];
-
-    if (q.length < 2 || typeof RatingGraph === "undefined") {
-      remoteState = "idle";
-      return;
-    }
-
-    remoteState = "waiting";
-    remoteTimer = setTimeout(async () => {
-      remoteState = "loading";
-      renderSuggestions({ keepRemote: true });
-
-      remoteAbort = new AbortController();
-      try {
-        const found = await RatingGraph.search(q, {
-          signal: remoteAbort.signal,
-        });
-        if (el.input.value.trim() !== q) return;
-        remote = found;
-        remoteState = "done";
-      } catch (e) {
-        if (e.name === "AbortError") return;
-        remoteState = "failed";
-      }
-      renderSuggestions({ keepRemote: true });
-    }, DEBOUNCE);
-  }
-
-  el.input.addEventListener("input", () => {
-    scheduleRemote();
-    renderSuggestions();
-  });
-  el.input.addEventListener("keydown", (ev) => {
-    if (ev.key === "ArrowDown" && current.length) {
-      ev.preventDefault();
-      active = (active + 1) % current.length;
-      highlight();
-    } else if (ev.key === "ArrowUp" && current.length) {
-      ev.preventDefault();
-      active = (active - 1 + current.length) % current.length;
-      highlight();
-    } else if (ev.key === "Enter") {
-      ev.preventDefault();
-      if (active >= 0) addFromIndex(current[active]);
-      else addFreeText();
-    } else if (ev.key === "Escape") {
-      el.sugg.hidden = true;
-    }
-  });
-  document.addEventListener("click", (ev) => {
-    if (!ev.target.closest(".wl-search")) el.sugg.hidden = true;
-  });
   el.add.addEventListener("click", () => {
-    if (active >= 0) addFromIndex(current[active]);
-    else addFreeText();
+    const hi = search && search.highlighted();
+    if (hi) return hi.source === "remote" ? addFromRemote(hi) : addFromIndex(hi);
+    addFreeText();
   });
+
+  const idOf = (e) =>
+    e.uni ? `${e.uni}/${e.id}` : String(e.title || "").toLowerCase().trim();
+
+  function onList(p) {
+    const want =
+      p.source === "remote"
+        ? String(p.title).toLowerCase().trim()
+        : p.uni
+          ? `${p.uni}/${p.id}`
+          : String(p.title).toLowerCase().trim();
+    return Store.watchlist().some(
+      (e) => idOf(e) === want || (p.film && filmKeyOf(e) === p.film),
+    );
+  }
 
   function addFromIndex(e) {
     if (!e) return;
@@ -276,7 +63,7 @@
       title: e.title,
       sub: e.sub,
       year: e.year,
-      uni: e.uni,
+      uni: e.uni || undefined,
       id: e.id,
       film: e.film,
       poster: e.poster,
@@ -290,40 +77,22 @@
 
   function addFromRemote(r) {
     if (!r) return;
-
-    const known = matchCatalogue(r.title, r.year);
-    if (known) return addFromIndex(known);
-
     const ok = Store.watchlistAdd({
       title: r.title,
       year: r.year || "",
       poster: r.poster || "",
       sub: r.kind === "series" ? "Series" : "",
-      rgId: r.id,
+      rgId: r.rgId || r.id,
       rgPath: r.path,
     });
     toast(ok ? `Added ${r.title}` : `${r.title} is already on your list`);
     reset();
-    render();
   }
 
-  function matchCatalogue(title, year) {
-    const nt = norm(title);
-    const hits = INDEX.filter((e) => norm(e.title) === nt);
-    if (!hits.length) return null;
-    if (!year) return hits[0];
-
-    const exact = hits.find((e) => String(e.year) === String(year));
-    if (exact) return exact;
-
-    const near = hits.find((e) => Math.abs(Number(e.year) - Number(year)) <= 1);
-    return near || null;
-  }
-
-  async function addFreeText() {
+  function addFreeText() {
     const t = el.input.value.trim();
     if (!t) return;
-    const exact = exactMatch(t) || matchCatalogue(t, "");
+    const exact = TitleSearch.match(t, "");
     if (exact) return addFromIndex(exact);
 
     const ok = Store.watchlistAdd({ title: t });
@@ -385,12 +154,11 @@
   }
 
   function reset() {
-    el.input.value = "";
-    el.sugg.hidden = true;
-    current = [];
-    active = -1;
+    if (search) search.clear();
     render();
   }
+
+  /* ---------- reading entries ---------- */
 
   const SEEN_BUCKET = `__seen_${document.body.dataset.mode || "movie"}`;
 
@@ -402,14 +170,13 @@
     return [SEEN_BUCKET, entry.title.toLowerCase().trim()];
   }
 
-  const wlState = { sort: "added", genre: "", status: "all", open: new Set() };
+  const wlState = { sort: "added", genre: "", status: "all", open: null };
 
   function filmKeyOf(e) {
     if (e.film) return e.film;
     if (typeof FILMS === "undefined") return null;
     if (e.id && FILMS[e.id]) return e.id;
-
-    const hit = matchCatalogue(e.title, e.year);
+    const hit = TitleSearch.match(e.title, e.year);
     return hit && hit.film ? hit.film : null;
   }
 
@@ -443,6 +210,7 @@
     const o = omdbFor(e) || {};
 
     return {
+      key,
       genres:
         (reg && reg.genres && reg.genres.length ? reg.genres : o.genres) || [],
       rating: rating ?? o.rating ?? null,
@@ -466,11 +234,28 @@
         (reg && reg.release ? reg.release.slice(0, 4) : "") ||
         o.year ||
         "",
+      tv: (reg && reg.type === "tv") || o.kind === "series" || /series/i.test(e.sub || ""),
       loading:
         !o.title &&
         OMDb.enabled() &&
         !omdbCache.has(e.imdbID || `${e.title}|${e.year || ""}`),
     };
+  }
+
+  /* Universes (built-in or yours) that already hold this title. */
+  function homesOf(e, d) {
+    const key = d.key || e.link;
+    const out = [];
+    const shelves = (key && (window.FILM_SHELVES || {})[key]) || [];
+    shelves.forEach((id) => UNI[id] && out.push(UNI[id]));
+    if (e.uni && UNI[e.uni] && !out.includes(UNI[e.uni])) out.unshift(UNI[e.uni]);
+    if (window.MyUniverses && key)
+      MyUniverses.list().forEach((u) => {
+        const reg = UNI[u.id];
+        if (reg && !out.includes(reg) && MyUniverses.contains(u.id, { id: key }))
+          out.push(reg);
+      });
+    return out;
   }
 
   const WL_SORTS = {
@@ -483,7 +268,6 @@
 
   function wlRows() {
     const rows = Store.watchlist().map((e, i) => ({ e, i, d: detailOf(e) }));
-
     const filtered = rows.filter((r) => {
       if (wlState.genre && !r.d.genres.includes(wlState.genre)) return false;
       const done = Store.has(...refOf(r.e));
@@ -491,80 +275,77 @@
       if (wlState.status === "unwatched" && done) return false;
       return true;
     });
-
     const cmp = WL_SORTS[wlState.sort] || WL_SORTS.added;
     return wlState.sort === "added" ? filtered : filtered.slice().sort(cmp);
   }
+
+  /* ---------- controls ---------- */
 
   function renderControls(rows) {
     const box = document.getElementById("wlControls");
     if (!box) return;
 
+    const all = Store.watchlist();
     const counts = {};
-    Store.watchlist().forEach((e) =>
+    all.forEach((e) =>
       detailOf(e).genres.forEach((g) => (counts[g] = (counts[g] || 0) + 1)),
     );
     const genres = Object.keys(counts).sort(
       (a, b) => counts[b] - counts[a] || a.localeCompare(b),
     );
 
+    const chip = (attr, k, label, on) =>
+      `<button class="chip${on ? " active" : ""}" data-${attr}="${esc(k)}">${label}</button>`;
+
+    box.hidden = !all.length;
     box.innerHTML = `
-      <div class="wl-controls-row">
-        <span class="filter-label">Sort</span>
-        <div class="chips">
-          ${[
-            ["added", "Added"],
-            ["title", "Title"],
-            ["year", "Year"],
-            ["rating", "Rating"],
-            ["runtime", "Shortest"],
-          ]
-            .map(
-              ([k, label]) =>
-                `<button class="chip${wlState.sort === k ? " active" : ""}" data-sort="${k}">${label}</button>`,
-            )
-            .join("")}
+      <div class="wl-bar">
+        <div class="wl-bar-group" role="group" aria-label="Sort">
+          <span class="filter-label">Sort</span>
+          <div class="chips">
+            ${[
+              ["added", "Added"],
+              ["title", "Title"],
+              ["year", "Year"],
+              ["rating", "Rating"],
+              ["runtime", "Shortest"],
+            ]
+              .map(([k, l]) => chip("sort", k, l, wlState.sort === k))
+              .join("")}
+          </div>
         </div>
-      </div>
-
-      <div class="wl-controls-row">
-        <span class="filter-label">Status</span>
-        <div class="chips">
-          ${[
-            ["all", "All"],
-            ["unwatched", "Not seen"],
-            ["watched", "Seen"],
-          ]
-            .map(
-              ([k, label]) =>
-                `<button class="chip${wlState.status === k ? " active" : ""}" data-status="${k}">${label}</button>`,
-            )
-            .join("")}
+        <div class="wl-bar-group" role="group" aria-label="Status">
+          <span class="filter-label">Show</span>
+          <div class="chips">
+            ${[
+              ["all", "All"],
+              ["unwatched", "Not seen"],
+              ["watched", "Seen"],
+            ]
+              .map(([k, l]) => chip("status", k, l, wlState.status === k))
+              .join("")}
+          </div>
         </div>
-      </div>
-
-      ${
-        genres.length
-          ? `<div class="wl-controls-row">
-               <span class="filter-label">Genre</span>
-               <div class="chips">
-                 <button class="chip${wlState.genre ? "" : " active"}" data-genre="">Any</button>
-                 ${genres
-                   .map(
-                     (g) =>
-                       `<button class="chip${wlState.genre === g ? " active" : ""}" data-genre="${esc(g)}">${esc(g)}<span class="n">${counts[g]}</span></button>`,
-                   )
-                   .join("")}
-               </div>
-             </div>`
-          : ""
-      }
-
-      <p class="wl-shown">${rows.length} shown${
-        wlState.genre || wlState.status !== "all"
-          ? ` of ${Store.watchlist().length}`
-          : ""
-      }</p>`;
+        ${
+          genres.length
+            ? `<label class="wl-bar-group wl-genre">
+                 <span class="filter-label">Genre</span>
+                 <select data-genre-select aria-label="Filter by genre">
+                   <option value="">Any genre</option>
+                   ${genres
+                     .map(
+                       (g) =>
+                         `<option value="${esc(g)}"${wlState.genre === g ? " selected" : ""}>${esc(g)} (${counts[g]})</option>`,
+                     )
+                     .join("")}
+                 </select>
+               </label>`
+            : ""
+        }
+        <p class="wl-shown">${rows.length} shown${
+          wlState.genre || wlState.status !== "all" ? ` of ${all.length}` : ""
+        }</p>
+      </div>`;
 
     box.querySelectorAll("[data-sort]").forEach((b) =>
       b.addEventListener("click", () => {
@@ -578,13 +359,18 @@
         render();
       }),
     );
-    box.querySelectorAll("[data-genre]").forEach((b) =>
-      b.addEventListener("click", () => {
-        wlState.genre = b.dataset.genre;
+    const gs = box.querySelector("[data-genre-select]");
+    if (gs)
+      gs.addEventListener("change", () => {
+        wlState.genre = gs.value;
         render();
-      }),
-    );
+      });
   }
+
+  /* ---------- grid ---------- */
+
+  const CHECK_SVG =
+    '<svg viewBox="0 0 14 14"><path d="M2 7.5 5.5 11 12 3.5"/></svg>';
 
   function render() {
     const list = Store.watchlist();
@@ -600,121 +386,249 @@
       .map(({ e, i, d }) => {
         const watched = Store.has(...refOf(e));
         const home = e.uni ? UNI[e.uni] || null : null;
-        const open = wlState.open.has(i);
-
-        const chip = (label, value) =>
-          value
-            ? `<span class="wc-chip"><b>${label}</b>${esc(value)}</span>`
-            : "";
-
-        const people = (label, names) =>
-          names && names.length
-            ? `<div class="wc-people"><dt>${label}</dt><dd>${names
-                .map((n) => `<span>${esc(n)}</span>`)
-                .join("")}</dd></div>`
-            : "";
-
         return `
-      <article class="wcard${watched ? " done" : ""}${open ? " open" : ""}" data-i="${i}"
+      <article class="pcard wl-card${watched ? " done" : ""}" data-i="${i}" tabindex="0" role="button"
+               aria-label="${esc(e.title)} - open details"
                style="--rc:${home ? home.accent : "var(--accent)"}">
-        <div class="wc-poster${d.poster ? "" : " ph"}">
-          <span class="ph-init">${initials(e.title)}</span>
-          ${d.poster ? `<img src="${esc(d.poster)}" alt="" loading="lazy" onerror="this.closest('.wc-poster').classList.add('ph');this.remove();">` : ""}
-          ${watched ? '<span class="stamp">Seen</span>' : ""}
+        <div class="pcard-poster${d.poster ? "" : " ph"}">
+          <span class="ph-init">${esc(initials(e.title))}</span>
+          ${d.poster ? `<img src="${esc(d.poster)}" alt="" loading="lazy" decoding="async" onerror="this.closest('.pcard-poster').classList.add('ph');this.remove();">` : ""}
+          <span class="stamp">Seen</span>
         </div>
-
-        <div class="wc-body">
-          <div class="wc-head">
-            <h3 data-act="expand" role="button" tabindex="0"
-                aria-expanded="${open}">${esc(e.title)}</h3>
-            <div class="wc-actions">
-              <button class="btn sm ${watched ? "" : "btn-accent"}" data-act="toggle">
-                ${watched ? "Seen" : "Mark seen"}
-              </button>
-              <button class="wl-del" data-act="remove" title="Remove" aria-label="Remove ${esc(e.title)}">✕</button>
-            </div>
-          </div>
-
-          <p class="wc-line">
-            ${d.rating != null ? `<span class="wc-mini-rating">${d.rating.toFixed(1)}</span>` : ""}
-            ${d.year ? `<span>${esc(d.year)}</span>` : ""}
-            ${d.rated ? `<span>${esc(d.rated)}</span>` : ""}
-            ${d.mins ? `<span>${fmtRuntime(d.mins)}</span>` : ""}
-            ${d.countries.length ? `<span>${esc(d.countries[0])}</span>` : ""}
-            ${home ? `<a class="badge" style="--bc:${home.accent}" href="${home.href}">${esc(home.name)}</a>` : ""}
+        <button class="tl-check" data-act="toggle" aria-label="${watched ? "Mark not seen" : "Mark seen"}">${CHECK_SVG}</button>
+        <div class="pcard-body">
+          <h3 class="pcard-title">${esc(e.title)}</h3>
+          <p class="pcard-meta">
+            <span>${esc(d.year || "")}${d.mins ? ` · ${fmtRuntime(d.mins)}` : ""}</span>
+            ${d.rating != null ? `<b>${d.rating.toFixed(1)}</b>` : ""}
           </p>
-
-          ${
-            d.genres.length
-              ? `<p class="wc-genres">${d.genres
-                  .map((g) => `<span class="wc-genre">${esc(g)}</span>`)
-                  .join("")}</p>
-                 <p class="wc-genres-mini">${esc(d.genres.slice(0, 3).join(" · "))}</p>`
-              : ""
-          }
-
-          <div class="wc-scores">
-            ${d.rating != null ? `<span class="wc-score imdb"><b>${d.rating.toFixed(1)}</b>IMDb${d.votes ? ` · ${esc(String(d.votes))}` : ""}</span>` : ""}
-            ${d.rt ? `<span class="wc-score rt"><b>${esc(d.rt)}</b>Rotten Tomatoes</span>` : ""}
-            ${d.mc ? `<span class="wc-score mc"><b>${esc(d.mc)}</b>Metacritic</span>` : ""}
-            ${d.loading ? '<span class="wc-loading"><i class="spinner"></i>Looking up…</span>' : ""}
-          </div>
-
-          ${d.synopsis ? `<p class="wc-plot${open ? " full" : ""}">${esc(d.synopsis)}</p>` : ""}
-
-          <dl class="wc-credits">
-            ${d.director ? `<div><dt>Director</dt><dd>${esc(d.director)}</dd></div>` : ""}
-            ${people("Cast", d.cast.slice(0, open ? 20 : 4))}
-            ${open ? people("Writers", d.writers) : ""}
-            ${open && d.language ? `<div><dt>Language</dt><dd>${esc(d.language)}</dd></div>` : ""}
-            ${open && d.countries.length ? `<div><dt>Country</dt><dd>${esc(d.countries.join(", "))}</dd></div>` : ""}
-            ${open && d.boxOffice ? `<div><dt>Box office</dt><dd>${esc(d.boxOffice)}</dd></div>` : ""}
-            ${open && d.awards ? `<div><dt>Awards</dt><dd>${esc(d.awards)}</dd></div>` : ""}
-          </dl>
-
-          <div class="wc-foot">
-            <button class="wc-more" data-act="expand" aria-expanded="${open}">
-              ${open ? "Less" : "More"}
-            </button>
-            ${d.imdbID ? `<a class="wc-link" href="https://www.imdb.com/title/${esc(d.imdbID)}/" target="_blank" rel="noopener">IMDb ↗</a>` : ""}
-          </div>
         </div>
       </article>`;
       })
       .join("");
+
+    if (wlState.open && !el.sheet.hidden) paintSheet();
   }
 
-  el.list.addEventListener("keydown", (ev) => {
-    if (ev.key !== "Enter" && ev.key !== " ") return;
-    const h = ev.target.closest('[data-act="expand"]');
-    if (!h) return;
-    ev.preventDefault();
-    h.click();
+  /* ---------- sheet ---------- */
+
+  const openIndex = () => {
+    if (!wlState.open) return -1;
+    return Store.watchlist().findIndex((e) => idOf(e) === wlState.open);
+  };
+
+  function openSheet(i) {
+    const e = Store.watchlist()[i];
+    if (!e) return;
+    wlState.open = idOf(e);
+    paintSheet();
+    el.sheetBackdrop.hidden = false;
+    el.sheet.hidden = false;
+    requestAnimationFrame(() => {
+      el.sheetBackdrop.classList.add("show");
+      el.sheet.classList.add("show");
+    });
+  }
+
+  function closeSheet() {
+    wlState.open = null;
+    el.sheet.classList.remove("show");
+    el.sheetBackdrop.classList.remove("show");
+    setTimeout(() => {
+      if (wlState.open) return;
+      el.sheet.hidden = true;
+      el.sheetBackdrop.hidden = true;
+    }, 320);
+  }
+
+  function paintSheet() {
+    const i = openIndex();
+    const e = Store.watchlist()[i];
+    if (!e) return closeSheet();
+    const d = detailOf(e);
+    const watched = Store.has(...refOf(e));
+    const homes = homesOf(e, d);
+    const scroll = el.sheet.scrollTop;
+
+    const fact = (label, value) =>
+      value ? `<div class="fact"><dt>${label}</dt><dd>${esc(value)}</dd></div>` : "";
+
+    el.sheet.style.setProperty("--rc", homes[0] ? homes[0].accent : "var(--accent)");
+    el.sheetBody.innerHTML = `
+      <div class="sheet-hero${d.poster ? "" : " ph"}">
+        ${d.poster ? `<img src="${esc(d.poster)}" alt="" onerror="this.parentNode.classList.add('ph');this.remove();">` : ""}
+      </div>
+      <div class="sheet-inner">
+        <div class="sheet-tags">
+          ${d.tv ? '<span class="badge plain">Series</span>' : '<span class="badge plain">Film</span>'}
+          ${d.genres.map((g) => `<span class="badge plain">${esc(g)}</span>`).join("")}
+        </div>
+        <h2>${esc(e.title)}</h2>
+        <p class="sheet-sub">${[d.year, d.rated, d.mins ? fmtRuntime(d.mins) : ""].filter(Boolean).map(esc).join(" · ")}</p>
+
+        ${
+          d.rating != null || d.rt || d.mc
+            ? `<div class="wl-scores">
+                 ${d.rating != null ? `<div><b>${d.rating.toFixed(1)}</b><span>IMDb${d.votes ? ` · ${esc(Number(d.votes).toLocaleString())}` : ""}</span></div>` : ""}
+                 ${d.rt ? `<div><b>${esc(d.rt)}</b><span>Rotten Tomatoes</span></div>` : ""}
+                 ${d.mc ? `<div><b>${esc(d.mc)}</b><span>Metacritic</span></div>` : ""}
+               </div>`
+            : ""
+        }
+        ${d.loading ? '<p class="wl-loading"><i class="spinner"></i>Looking up details…</p>' : ""}
+
+        ${d.synopsis ? `<p class="sheet-note">${esc(d.synopsis)}</p>` : ""}
+
+        <dl class="sheet-facts">
+          ${fact("Director", d.director)}
+          ${fact("Cast", d.cast.slice(0, 8).join(", "))}
+          ${fact("Writers", d.writers.join(", "))}
+          ${fact("Language", d.language)}
+          ${fact("Country", d.countries.join(", "))}
+          ${fact("Box office", d.boxOffice)}
+          ${fact("Awards", d.awards)}
+          ${fact("Added", e.added ? fmtDate(new Date(e.added).toISOString().slice(0, 10)) : "")}
+        </dl>
+
+        <div class="sheet-actions">
+          <button class="btn ${watched ? "" : "btn-accent"}" data-sheet="toggle">${watched ? "Mark as not seen" : "Mark as seen"}</button>
+          ${d.key ? `<a class="btn" href="pages/movies/view.html?film=${esc(d.key)}">Full details</a>` : ""}
+          ${d.imdbID ? `<a class="btn btn-ghost" href="https://www.imdb.com/title/${esc(d.imdbID)}/" target="_blank" rel="noopener">IMDb ↗</a>` : ""}
+        </div>
+
+        ${
+          homes.length
+            ? `<div class="sheet-manage">
+                 <span class="rlabel">In your universes</span>
+                 <p class="wl-homes">${homes
+                   .map((u) => `<a class="badge" style="--bc:${u.accent}" href="${esc(u.href)}">${esc(u.name)}</a>`)
+                   .join("")}</p>
+               </div>`
+            : ""
+        }
+        ${
+          window.UniEdit
+            ? `<div class="sheet-manage">
+                 <span class="rlabel">Add to a universe or list</span>
+                 <div class="sheet-manage-row">
+                   <select data-sheet="target" aria-label="Add to a universe or list">
+                     ${UniEdit.targetOptions(null, "Choose a universe or list…")}
+                   </select>
+                 </div>
+                 <label class="wl-check"><input type="checkbox" data-sheet="takeoff"> Take it off My List once added</label>
+               </div>`
+            : ""
+        }
+
+        <div class="sheet-manage">
+          <button class="btn btn-ghost danger sm" data-sheet="remove">Remove from My List</button>
+        </div>
+      </div>`;
+    el.sheet.scrollTop = scroll;
+  }
+
+  function pickFor(e, d) {
+    return {
+      source: "local",
+      film: d.key,
+      link: e.link,
+      rgId: e.rgId,
+      title: e.title,
+      year: d.year,
+      poster: d.poster,
+      mins: d.mins,
+      sub: e.sub,
+      eps: e.eps,
+      kind: d.tv ? "series" : "movie",
+    };
+  }
+
+  el.sheetBody.addEventListener("click", (ev) => {
+    const act = ev.target.closest("[data-sheet]");
+    if (!act || act.tagName === "SELECT" || act.type === "checkbox") return;
+    const i = openIndex();
+    const e = Store.watchlist()[i];
+    if (!e) return;
+    if (act.dataset.sheet === "toggle") {
+      Store.toggle(...refOf(e));
+      render();
+    } else if (act.dataset.sheet === "remove") {
+      const snapshot = { ...e };
+      Store.watchlistRemove(i);
+      closeSheet();
+      render();
+      toast(`Removed ${e.title}`, {
+        label: "Undo",
+        action: () => {
+          const { added, ...rest } = snapshot;
+          Store.watchlistAdd(rest);
+          render();
+        },
+      });
+    }
+  });
+
+  el.sheetBody.addEventListener("change", (ev) => {
+    const sel = ev.target.closest('[data-sheet="target"]');
+    if (!sel || !window.UniEdit) return;
+    const v = sel.value;
+    sel.value = "";
+    const i = openIndex();
+    const e = Store.watchlist()[i];
+    if (!e) return;
+    const takeOff = !!el.sheetBody.querySelector('[data-sheet="takeoff"]:checked');
+    UniEdit.chooseTarget(v, (id) => {
+      const item = MyUniverses.itemFromPick(pickFor(e, detailOf(e)));
+      const ok = MyUniverses.addItem(id, item);
+      const name = MyUniverses.nameOf(id);
+      const u = UNIVERSES.find((x) => x.id === id);
+      if (u) UNI[id] = u;
+      if (ok && takeOff) {
+        const at = Store.watchlist().findIndex((x) => idOf(x) === idOf(e));
+        if (at >= 0) Store.watchlistRemove(at);
+        closeSheet();
+      }
+      render();
+      toast(ok ? `Added ${e.title} to ${name}` : `${e.title} is already in ${name}`, {
+        label: "Open",
+        action: () => u && (location.href = u.href),
+      });
+    });
   });
 
   el.list.addEventListener("click", (ev) => {
-    const row = ev.target.closest(".wcard");
-    if (!row) return;
-
-    if (ev.target.closest('[data-act="expand"]')) {
-      const i = Number(row.dataset.i);
-      wlState.open.has(i) ? wlState.open.delete(i) : wlState.open.add(i);
+    const card = ev.target.closest(".wl-card");
+    if (!card) return;
+    const i = Number(card.dataset.i);
+    if (ev.target.closest('[data-act="toggle"]')) {
+      ev.stopPropagation();
+      const e = Store.watchlist()[i];
+      if (e) Store.toggle(...refOf(e));
       render();
       return;
     }
-    const i = Number(row.dataset.i);
-    const act = ev.target.closest("[data-act]");
-    if (!act) return;
-    const entry = Store.watchlist()[i];
-    if (act.dataset.act === "toggle") {
-      Store.toggle(...refOf(entry));
+    openSheet(i);
+  });
+
+  el.list.addEventListener("keydown", (ev) => {
+    const card = ev.target.closest(".wl-card");
+    if (!card || ev.target !== card) return;
+    if (ev.key === "Enter") {
+      ev.preventDefault();
+      openSheet(Number(card.dataset.i));
+    } else if (ev.key === " ") {
+      ev.preventDefault();
+      const e = Store.watchlist()[Number(card.dataset.i)];
+      if (e) Store.toggle(...refOf(e));
       render();
     }
-    if (act.dataset.act === "remove") {
-      Store.watchlistRemove(i);
-      toast("Removed");
-      render();
-    }
+  });
+
+  document.getElementById("sheetClose").addEventListener("click", closeSheet);
+  el.sheetBackdrop.addEventListener("click", closeSheet);
+  document.addEventListener("keydown", (ev) => {
+    if (ev.key === "Escape" && wlState.open && !document.querySelector(".ue-modal"))
+      closeSheet();
   });
 
   Store.onChange((d, meta) => {

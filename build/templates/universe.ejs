@@ -10,9 +10,10 @@
     <link rel="stylesheet" href="assets/css/base.css" />
     <link rel="stylesheet" href="assets/css/universes.css" />
     <link rel="stylesheet" href="assets/css/tracker.css" />
+    <link rel="stylesheet" href="assets/css/manage.css" />
     <link rel="icon" href="assets/img/brand/logo.svg" type="image/svg+xml" />
   </head>
-  <body data-mode="<%= vault.mode %>" data-kind="<%= u.kind || 'movie' %>" data-universe="<%= u.id %>" class="u-<%= u.id %>">
+  <body data-mode="<%= vault.mode %>" data-kind="<%= u.kind || 'movie' %>" data-universe="<%= u.id %>" class="u-<%= u.id %>"<% if (locals.mine) { %> data-mine="1"<% } %>>
     <div class="page">
       <header class="topbar">
         <div class="wrap topbar-inner">
@@ -20,7 +21,7 @@
             <%- include("partials/logo") %>
             <span>Media Vault</span>
           </a>
-          <span class="crumb">/ <%= u.name %></span>
+          <span class="crumb" id="uniCrumb">/ <%= u.name %></span>
           <span class="topbar-spacer"></span>
           <span id="acctChip"></span>
           <% if (vault.list) { %><a class="nav-link" href="<%= vault.list %>"><%= vault.listLabel %></a><% } %>
@@ -35,13 +36,13 @@
       </header>
 
       <section class="hero wrap">
-        <p class="eyebrow reveal"><%= u.page.eyebrow %></p>
+        <p class="eyebrow reveal" id="uniEyebrow"><%= u.page.eyebrow %></p>
         <h1 class="reveal" style="--d: 60ms">
-          <%= u.page.h1a %><br /><span class="hero-accent"
+          <span id="uniH1a"><%= u.page.h1a %></span><br /><span class="hero-accent" id="uniH1b"
             ><%= u.page.h1b %></span
           >
         </h1>
-        <p class="lede reveal" style="--d: 130ms"><%= u.page.lede %></p>
+        <p class="lede reveal" style="--d: 130ms" id="uniLede"><%= u.page.lede %></p>
 
         <div class="countdown reveal" id="countdown" style="--d: 200ms"></div>
       </section>
@@ -92,6 +93,7 @@
               <button class="btn" id="filterToggle" aria-expanded="false">
                 Filters <span class="chev">▾</span>
               </button>
+              <button class="btn" id="uniEdit" hidden title="Add, remove or move titles">Edit</button>
             </div>
           </div>
 
@@ -169,7 +171,7 @@
               <button class="btn btn-ghost" id="markShown">
                 Mark everything in view as watched
               </button>
-              <button class="btn btn-ghost danger" id="resetUniverse">
+              <button class="btn btn-ghost danger" id="resetUniverse" data-reset-label>
                 Reset <%= u.name %> progress
               </button>
             </div>
@@ -207,8 +209,13 @@
     <script src="assets/js/data/universes.js"></script>
     <script src="assets/js/uservault.js"></script>
     <script src="assets/js/modes.js"></script>
-    <script src="assets/js/data/<%= u.id %>.js"></script>
+<% if (!locals.mine) { %>    <script src="assets/js/data/<%= u.id %>.js"></script>
+<% } %>    <script src="assets/js/data/countries.js"></script>
+    <script src="assets/js/ratingraph.js"></script>
+    <script src="assets/js/myuniverses.js"></script>
+    <script src="assets/js/titlesearch.js"></script>
     <script src="assets/js/tracker.js"></script>
+    <script src="assets/js/uniedit.js"></script>
     <script src="assets/js/account.js"></script>
   </body>
 </html>

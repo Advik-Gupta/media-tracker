@@ -45,7 +45,8 @@
     <link rel="stylesheet" href="assets/css/base.css?v=49bdc19b" />
     <link rel="stylesheet" href="assets/css/universes.css?v=bf467d08" />
     <link rel="stylesheet" href="assets/css/tracker.css?v=ae928430" />
-    <link rel="stylesheet" href="assets/css/home.css?v=c7697a1a" />
+    <link rel="stylesheet" href="assets/css/home.css?v=24921612" />
+    <link rel="stylesheet" href="assets/css/manage.css?v=c62900f0" />
     <link rel="icon" href="assets/img/brand/logo.svg" type="image/svg+xml" />
   </head>
   <body data-mode="movie" class="u-watchlist">
@@ -83,8 +84,8 @@
       </section>
 
       <main class="wrap list-wrap">
-        <div id="wlControls" class="wl-controls"></div>
-        <div class="rows" id="wlList"></div>
+        <div id="wlControls" class="wl-controls" hidden></div>
+        <div class="poster-grid wl-grid" id="wlList"></div>
         <p class="empty" id="wlEmpty">Nothing on your list yet. Search for something above.</p>
       </main>
 
@@ -97,14 +98,21 @@
       </footer>
     </div>
 
-    <script src="assets/js/config.js?v=76725673"></script>
-    <script src="assets/js/store.js?v=f7b0d8d2"></script>
+    <div class="sheet-backdrop" id="sheetBackdrop" hidden></div>
+    <aside class="sheet" id="sheet" hidden aria-label="Title details">
+      <button class="sheet-close" id="sheetClose" aria-label="Close">✕</button>
+      <div id="sheetBody"></div>
+    </aside>
+
+    <script src="assets/js/config.js?v=d5b16589"></script>
+    <script src="assets/js/store.js?v=eff81f32"></script>
     <script src="assets/js/cloud.js?v=86fc6f90"></script>
     <script src="assets/js/ratingraph.js?v=5378304f"></script>
     <script src="assets/js/data/merges.js?v=cecf1ad9"></script>
     <script src="assets/js/lightbox.js?v=d5f48017"></script>
     <script src="assets/js/data/_films.js?v=c39e0f8a"></script>
     <script src="assets/js/data/_details.js?v=c0692080"></script>
+    <script src="assets/js/data/_shelves.js?v=a8cd486a"></script>
     <script src="assets/js/modes.js?v=d5a9e85d"></script>
     <script src="assets/js/data/universes.js?v=66e64e19"></script>
     <script src="assets/js/data/imdb250.js?v=9126b34d"></script>
@@ -157,8 +165,12 @@
     <script src="assets/js/data/japan.js?v=5e1191ae"></script>
     <script src="assets/js/data/korea.js?v=e5266ee9"></script>
     <script src="assets/js/data/a24.js?v=5cc0ae17"></script>
+    <script src="assets/js/data/countries.js?v=bd736471"></script>
+    <script src="assets/js/myuniverses.js?v=ce962e13"></script>
+    <script src="assets/js/titlesearch.js?v=811e8581"></script>
+    <script src="assets/js/uniedit.js?v=8b7e822a"></script>
     <script src="assets/js/omdb.js?v=3461ca33"></script>
-    <script src="assets/js/watchlist.js?v=842eb7c6"></script>
+    <script src="assets/js/watchlist.js?v=66b27be4"></script>
     <script src="assets/js/account.js?v=8a75cf76"></script>
   </body>
 </html>

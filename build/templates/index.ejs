@@ -10,6 +10,7 @@
     <link rel="stylesheet" href="assets/css/base.css" />
     <link rel="stylesheet" href="assets/css/universes.css" />
     <link rel="stylesheet" href="assets/css/home.css" />
+    <link rel="stylesheet" href="assets/css/manage.css" />
     <link rel="icon" href="assets/img/brand/logo.svg" type="image/svg+xml" />
   </head>
   <body data-mode="<%= vault.mode %>">
@@ -57,6 +58,8 @@
           <h2><%= s.title %></h2>
           <input class="section-search" type="search" data-search="<%= s.kind %>"
                  placeholder="Search <%= s.title.toLowerCase() %>…" aria-label="Search <%= s.title.toLowerCase() %>" />
+<% if (s.kind === "list" || s.kind === "movie") { %>          <button class="btn sm section-new" data-new-uni="<%= s.kind %>" title="<%= s.kind === "list" ? "Make your own list" : "Make your own universe" %>">+ New <%= s.kind === "list" ? "list" : "universe" %></button>
+<% } %>
           <div class="carousel-nav">
             <button class="cbtn" data-car="<%= s.kind %>" data-dir="-1" aria-label="Previous">‹</button>
             <span class="cpage" data-page="<%= s.kind %>">1 / 1</span>
@@ -118,7 +121,9 @@
     <script src="assets/js/data/collections.js"></script>
     <script src="assets/js/data/countries.js"></script>
 <% universes.forEach(function (u) { %>    <script src="assets/js/data/<%= u.id %>.js"></script>
-<% }); %>    <script src="assets/js/home.js"></script>
+<% }); %>    <script src="assets/js/myuniverses.js"></script>
+    <script src="assets/js/home.js"></script>
+    <script src="assets/js/uniedit.js"></script>
     <script src="assets/js/random.js"></script>
     <script src="assets/js/account.js"></script>
   </body>

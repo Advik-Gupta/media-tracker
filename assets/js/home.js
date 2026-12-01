@@ -408,6 +408,12 @@
     return uni.href;
   }
 
+  const escHome = (v) =>
+    String(v == null ? "" : v).replace(
+      /[&<>"]/g,
+      (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c],
+    );
+
   function card(uni, i) {
     const s = statsFor(uni);
     const el = document.createElement("a");
@@ -430,10 +436,11 @@
         }
       </div>
       <div class="uni-content">
-        <h3>${uni.name}</h3>
-        <p class="uni-tagline">${uni.tagline}</p>
+        <h3>${escHome(uni.name)}</h3>
+        <p class="uni-tagline">${escHome(uni.tagline)}</p>
         <div class="uni-meter"><i data-pct="${s.pct}"></i></div>
         <div class="uni-foot-row">
+          ${uni.custom ? '<span class="uni-mine" title="Made by you">Yours</span>' : ""}
           ${
             s.parts && s.parts.length > 1
               ? `<span class="uni-parts" title="${s.done} of ${s.total} in total">${s.parts
@@ -1134,4 +1141,6 @@
     updateStorageNote();
     if (meta && meta.restored) render();
   });
+  /* Universes made or edited elsewhere (a cloud pull, another tab). */
+  if (window.MyUniverses) MyUniverses.onChange(render);
 })();

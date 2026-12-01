@@ -2,6 +2,7 @@
   const UNIVERSE = document.body.dataset.universe;
   const CAT = (window.CATALOGUES || {})[UNIVERSE];
   if (!CAT) {
+    if (document.body.dataset.mine === "1") return;
     console.error(
       `No catalogue registered for "${UNIVERSE}". Is its data file loaded?`,
     );
@@ -10,15 +11,21 @@
 
   Store.migrateLinks();
 
-  const DATA = CAT.items.map((it) =>
-    typeof resolveFilm === "function" && it.film ? resolveFilm(it) : it,
-  );
-  const TYPE_META = CAT.types;
-  const REL_META = CAT.rel;
-  const SAGA_META = CAT.saga;
-  const PHASE_META = CAT.phase;
-  const WATCH_BLOCKS = CAT.watchBlocks;
-  const ERAS = CAT.eras;
+  /* Re-read on reload(): the universe editor can change the catalogue
+     (and, for your own universes, its groupings) while the page is open. */
+  let DATA, TYPE_META, REL_META, SAGA_META, PHASE_META, WATCH_BLOCKS, ERAS;
+  function readCatalogue() {
+    DATA = CAT.items.map((it) =>
+      typeof resolveFilm === "function" && it.film ? resolveFilm(it) : it,
+    );
+    TYPE_META = CAT.types;
+    REL_META = CAT.rel;
+    SAGA_META = CAT.saga;
+    PHASE_META = CAT.phase;
+    WATCH_BLOCKS = CAT.watchBlocks;
+    ERAS = CAT.eras;
+  }
+  readCatalogue();
 
   const refOf = (it) => progressRef(UNIVERSE, it);
   const isWatched = (it) => {
@@ -412,6 +419,11 @@
     el.list.className =
       state.view === "timeline" ? "tl" : state.view === "grid" ? "poster-grid" : "rows";
     el.empty.hidden = items.length > 0;
+    if (!DATA.length) {
+      el.empty.innerHTML = document.getElementById("uniEdit")
+        ? 'Nothing here yet. Use <button type="button" class="linkish" data-open-editor>Edit</button> to search for titles and add them.'
+        : "Nothing here yet.";
+    } else el.empty.textContent = "Nothing matches those filters.";
 
     const grouper = GROUPERS[state.sort];
     const frag = document.createDocumentFragment();
@@ -546,7 +558,7 @@
   function updateSummary(shown) {
     const canonical = DATA.filter((it) => !it.alias);
     const done = canonical.filter(isWatched).length;
-    const pct = (done / canonical.length) * 100;
+    const pct = canonical.length ? (done / canonical.length) * 100 : 0;
 
     const remaining = canonical.filter((it) => !isWatched(it));
     const minsLeft = remaining.reduce((s, it) => s + (it.mins || 0), 0);
@@ -607,27 +619,32 @@
     el.sheet.style.setProperty("--rc", rel.color);
     el.sheetBody.innerHTML = `
       <div class="sheet-hero${src ? "" : " ph"}">
-        ${src ? `<img src="${src}" alt="">` : ""}
+        ${src ? `<img src="${src}" alt="" onerror="this.parentNode.classList.add('ph');this.remove();">` : ""}
       </div>
       <div class="sheet-inner">
         <div class="sheet-tags">
           <span class="badge" style="--bc:${type.color}">${type.label}</span>
           ${saga ? `<span class="badge plain">${saga.label}</span>` : ""}
-          ${it.phase ? `<span class="badge plain">${PHASE_META[it.phase].label}</span>` : ""}
+          ${it.phase && PHASE_META[it.phase] && !CAT.custom ? `<span class="badge plain">${esc(PHASE_META[it.phase].label)}</span>` : ""}
+          ${it.userAdded ? '<span class="badge plain">Added by you</span>' : ""}
         </div>
         <h2>${esc(it.title)}</h2>
         ${it.sub ? `<p class="sheet-sub">${esc(it.sub)}</p>` : ""}
 
-        <div class="sheet-rel">
+        ${
+          CAT.custom
+            ? ""
+            : `<div class="sheet-rel">
           <span class="rel-pip"></span>
           <div><b>${rel.label}</b><p>${rel.blurb}</p></div>
-        </div>
+        </div>`
+        }
 
         <dl class="sheet-facts">
           <div class="fact"><dt>Released</dt><dd>${fmtDate(it.release)}${isFuture(it.release) ? " · upcoming" : ""}</dd></div>
-          <div class="fact"><dt>In-universe</dt><dd>${esc(it.cLabel)}</dd></div>
+          ${CAT.custom ? "" : `<div class="fact"><dt>In-universe</dt><dd>${esc(it.cLabel)}</dd></div>`}
           <div class="fact"><dt>Runtime</dt><dd>${fmtRuntime(it.mins)}${it.eps ? ` · ${it.eps} episodes` : ""}</dd></div>
-          <div class="fact"><dt>Watch order</dt><dd>${it.w > 200 ? `X-Men #${it.w - 200}` : `#${it.w}`}</dd></div>
+          <div class="fact"><dt>${CAT.custom ? "Position" : "Watch order"}</dt><dd>${it.w > 200 ? `X-Men #${it.w - 200}` : `#${it.w}`}</dd></div>
           ${it.score ? `<div class="fact"><dt>IMDb</dt><dd>${it.score.toFixed(1)} / 10</dd></div>` : ""}
         </dl>
 
@@ -701,6 +718,11 @@
       openSheet(it);
     });
 
+    if (window.UniEdit)
+      UniEdit.decorateSheet(el.sheetBody.querySelector(".sheet-inner"), it, {
+        close: closeSheet,
+      });
+
     el.sheetBackdrop.hidden = false;
     el.sheet.hidden = false;
     requestAnimationFrame(() => {
@@ -721,7 +743,7 @@
   document.getElementById("sheetClose").addEventListener("click", closeSheet);
   el.sheetBackdrop.addEventListener("click", closeSheet);
   document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape") closeSheet();
+    if (e.key === "Escape" && !document.querySelector(".ue-modal")) closeSheet();
   });
 
   function countBy(fn) {
@@ -985,6 +1007,21 @@
   initCountdown();
   render();
   initReveal();
+
+  el.empty.addEventListener("click", (e) => {
+    if (e.target.closest("[data-open-editor]") && window.UniEdit)
+      UniEdit.openEditor();
+  });
+
+  window.TrackerPage = {
+    universe: UNIVERSE,
+    reload() {
+      readCatalogue();
+      ["rel", "type", "phase", "genre"].forEach((k) => state[k].clear());
+      initFilters();
+      render();
+    },
+  };
 
   Store.onChange((data, meta) => {
     if (meta && meta.restored) render();

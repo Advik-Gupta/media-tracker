@@ -45,6 +45,7 @@
     <link rel="stylesheet" href="assets/css/base.css?v=49bdc19b" />
     <link rel="stylesheet" href="assets/css/universes.css?v=bf467d08" />
     <link rel="stylesheet" href="assets/css/tracker.css?v=ae928430" />
+    <link rel="stylesheet" href="assets/css/manage.css?v=c62900f0" />
     <link rel="icon" href="assets/img/brand/logo.svg" type="image/svg+xml" />
   </head>
   <body data-mode="movie" data-kind="list" data-universe="japan" class="u-japan">
@@ -55,7 +56,7 @@
             <svg class="brand-mark" viewBox="0 0 32 32" fill="none" stroke-width="3.4" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true"><path d="M6 25V7l10 12.5L26 7v18" stroke="currentColor"/><path d="M6 7l10 12.5L26 7" stroke="var(--accent)"/></svg>
             <span>Media Vault</span>
           </a>
-          <span class="crumb">/ Japan</span>
+          <span class="crumb" id="uniCrumb">/ Japan</span>
           <span class="topbar-spacer"></span>
           <span id="acctChip"></span>
           <a class="nav-link" href="pages/watchlist.html">My List</a>
@@ -70,13 +71,13 @@
       </header>
 
       <section class="hero wrap">
-        <p class="eyebrow reveal">Japan</p>
+        <p class="eyebrow reveal" id="uniEyebrow">Japan</p>
         <h1 class="reveal" style="--d: 60ms">
-          Japan<br /><span class="hero-accent"
+          <span id="uniH1a">Japan</span><br /><span class="hero-accent" id="uniH1b"
             >list</span
           >
         </h1>
-        <p class="lede reveal" style="--d: 130ms">29 films · Kurosawa to Miyazaki. Position in the list drives the tier, so the top is the short version.</p>
+        <p class="lede reveal" style="--d: 130ms" id="uniLede">29 films · Kurosawa to Miyazaki. Position in the list drives the tier, so the top is the short version.</p>
 
         <div class="countdown reveal" id="countdown" style="--d: 200ms"></div>
       </section>
@@ -124,6 +125,7 @@
               <button class="btn" id="filterToggle" aria-expanded="false">
                 Filters <span class="chev">▾</span>
               </button>
+              <button class="btn" id="uniEdit" hidden title="Add, remove or move titles">Edit</button>
             </div>
           </div>
 
@@ -201,7 +203,7 @@
               <button class="btn btn-ghost" id="markShown">
                 Mark everything in view as watched
               </button>
-              <button class="btn btn-ghost danger" id="resetUniverse">
+              <button class="btn btn-ghost danger" id="resetUniverse" data-reset-label>
                 Reset Japan progress
               </button>
             </div>
@@ -229,8 +231,8 @@
       <div id="sheetBody"></div>
     </aside>
 
-    <script src="assets/js/config.js?v=76725673"></script>
-    <script src="assets/js/store.js?v=f7b0d8d2"></script>
+    <script src="assets/js/config.js?v=d5b16589"></script>
+    <script src="assets/js/store.js?v=eff81f32"></script>
     <script src="assets/js/cloud.js?v=86fc6f90"></script>
     <script src="assets/js/data/merges.js?v=cecf1ad9"></script>
     <script src="assets/js/lightbox.js?v=d5f48017"></script>
@@ -240,7 +242,12 @@
     <script src="assets/js/uservault.js?v=d7fb5efb"></script>
     <script src="assets/js/modes.js?v=d5a9e85d"></script>
     <script src="assets/js/data/japan.js?v=5e1191ae"></script>
-    <script src="assets/js/tracker.js?v=14adab25"></script>
+    <script src="assets/js/data/countries.js?v=bd736471"></script>
+    <script src="assets/js/ratingraph.js?v=5378304f"></script>
+    <script src="assets/js/myuniverses.js?v=ce962e13"></script>
+    <script src="assets/js/titlesearch.js?v=811e8581"></script>
+    <script src="assets/js/tracker.js?v=d0e052a1"></script>
+    <script src="assets/js/uniedit.js?v=8b7e822a"></script>
     <script src="assets/js/account.js?v=8a75cf76"></script>
   </body>
 </html>

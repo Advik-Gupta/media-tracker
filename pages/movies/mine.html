@@ -1,0 +1,252 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <base href="../../" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark light" />
+    <style>@view-transition { navigation: auto; }</style>
+    <meta name="theme-color" content="#121110" />
+    <script>
+      (function () {
+        var t = "system";
+        try { t = localStorage.getItem("mediavault.theme") || "system"; } catch (e) {}
+        var light = t === "light" || (t === "system" && window.matchMedia("(prefers-color-scheme: light)").matches);
+        document.documentElement.dataset.theme = light ? "light" : "dark";
+        document.documentElement.dataset.themePref = t;
+      })();
+      (function () {
+        var p = location.pathname;
+        var here = /\/pages\/shows(\/|\.html)/.test(p) ? 1 : /\/pages\/anime(\/|\.html)/.test(p) ? 2 : 0;
+        if (/\/pages\/(account|analytics|sharelist)\.html/.test(p)) return;
+        var was = null;
+        try {
+          was = sessionStorage.getItem("mv.lib");
+          sessionStorage.setItem("mv.lib", String(here));
+        } catch (e) {}
+        if (was !== null && Number(was) !== here)
+          document.documentElement.dataset.nav = here > Number(was) ? "forward" : "back";
+        document.documentElement.dataset.lib = ["movie", "show", "anime"][here];
+      })();
+    </script>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Fjalla+One&family=Inter:wght@400;450;500;600;650;700&family=Agdasima:wght@400;700&family=Shippori+Mincho:wght@500;700&display=swap" rel="stylesheet" />
+    <link rel="manifest" href="manifest.json" />
+    <link rel="apple-touch-icon" href="assets/img/pwa/apple-touch-icon.png" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Media Vault" />
+    <link rel="stylesheet" href="assets/css/libraries.css?v=1723bbfb" />
+
+    <title>Loading… - Media Vault</title>
+    <meta name="description" content="A universe or list you made." />
+    <link rel="stylesheet" href="assets/css/base.css?v=49bdc19b" />
+    <link rel="stylesheet" href="assets/css/universes.css?v=bf467d08" />
+    <link rel="stylesheet" href="assets/css/tracker.css?v=ae928430" />
+    <link rel="stylesheet" href="assets/css/manage.css?v=c62900f0" />
+    <link rel="icon" href="assets/img/brand/logo.svg" type="image/svg+xml" />
+  </head>
+  <body data-mode="movie" data-kind="list" data-universe="" class="u-" data-mine="1">
+    <div class="page">
+      <header class="topbar">
+        <div class="wrap topbar-inner">
+          <a class="brand" href="index.html">
+            <svg class="brand-mark" viewBox="0 0 32 32" fill="none" stroke-width="3.4" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true"><path d="M6 25V7l10 12.5L26 7v18" stroke="currentColor"/><path d="M6 7l10 12.5L26 7" stroke="var(--accent)"/></svg>
+            <span>Media Vault</span>
+          </a>
+          <span class="crumb" id="uniCrumb">/ Loading…</span>
+          <span class="topbar-spacer"></span>
+          <span id="acctChip"></span>
+          <a class="nav-link" href="pages/watchlist.html">My List</a>
+          <button
+            class="btn btn-ghost"
+            id="jumpNext"
+            title="Scroll to the first unwatched title"
+          >
+            Next up ↓
+          </button>
+        </div>
+      </header>
+
+      <section class="hero wrap">
+        <p class="eyebrow reveal" id="uniEyebrow">Your universe</p>
+        <h1 class="reveal" style="--d: 60ms">
+          <span id="uniH1a"></span><br /><span class="hero-accent" id="uniH1b"
+            >Loading…</span
+          >
+        </h1>
+        <p class="lede reveal" style="--d: 130ms" id="uniLede"></p>
+
+        <div class="countdown reveal" id="countdown" style="--d: 200ms"></div>
+      </section>
+
+      <div class="controls" id="controls">
+        <div class="progress-rail"><i id="progressRail"></i></div>
+        <div class="wrap">
+          <div class="ctrl-summary">
+            <div class="ring-wrap">
+              <svg class="ring" viewBox="0 0 44 44" aria-hidden="true">
+                <circle class="ring-bg" cx="22" cy="22" r="19" />
+                <circle class="ring-fg" cx="22" cy="22" r="19" id="ringFg" />
+              </svg>
+              <span class="ring-label" id="ringLabel">0%</span>
+            </div>
+            <div class="summary-figures">
+              <div class="figure">
+                <b id="figWatched">0</b><span>watched</span>
+              </div>
+              <div class="figure">
+                <b id="figShown">0</b><span>in view</span>
+              </div>
+              <div class="figure">
+                <b id="figLeft">0</b><span>remaining</span>
+              </div>
+              <div class="figure">
+                <b id="figTime">0h</b><span>left to watch</span>
+              </div>
+            </div>
+            <span class="topbar-spacer"></span>
+            <div class="ctrl-buttons">
+              <div class="viewswitch" role="group" aria-label="View">
+                
+                <button data-view="grid">Grid</button>
+                <button data-view="rows">List</button>
+                
+              </div>
+              <input
+                class="search"
+                id="search"
+                type="search"
+                placeholder="Search titles…"
+                aria-label="Search titles"
+              />
+              <button class="btn" id="filterToggle" aria-expanded="false">
+                Filters <span class="chev">▾</span>
+              </button>
+              <button class="btn" id="uniEdit" hidden title="Add, remove or move titles">Edit</button>
+            </div>
+          </div>
+
+          <div class="ctrl-drawer" id="drawer" hidden>
+            <div class="filter-group">
+              <span class="filter-label">Sort</span>
+              <div class="chips" id="sortChips">
+                <button class="chip active" data-sort="watch">
+                  Your order
+                </button>
+                <button class="chip" data-sort="release">
+                  Release date
+                </button>
+                <button class="chip" data-sort="chrono">
+                  Year
+                </button>
+                <button class="chip" data-sort="relevance">
+                  Tier
+                </button>
+                <button class="chip" data-sort="rating">
+                  Rating
+                </button>
+                <button
+                  class="chip icon"
+                  id="reverseBtn"
+                  title="Reverse the current order"
+                >
+                  ⇅
+                </button>
+              </div>
+            </div>
+
+            <div class="filter-group">
+              <span class="filter-label">Relevance</span>
+              <div class="chips" id="relChips"></div>
+            </div>
+
+            <div class="filter-group">
+              <span class="filter-label">Media type</span>
+              <div class="chips" id="typeChips"></div>
+            </div>
+
+            <div class="filter-group">
+              <span class="filter-label">Decade</span>
+              <div class="chips" id="phaseChips"></div>
+            </div>
+
+            <div class="filter-group" hidden>
+              <span class="filter-label">Genre</span>
+              <div class="chips" id="genreChips"></div>
+            </div>
+
+            <div class="filter-group" hidden>
+              <span class="filter-label">Rating</span>
+              <div class="chips" id="ratingChips"></div>
+            </div>
+
+            <div class="filter-group">
+              <span class="filter-label">Status</span>
+              <div class="chips">
+                <button class="chip" data-status="unwatched">
+                  Hide watched
+                </button>
+                <button class="chip" data-status="watched">Only watched</button>
+                <button class="chip" data-status="released">
+                  Hide unreleased
+                </button>
+              </div>
+            </div>
+
+            <div class="drawer-foot">
+              <button class="btn btn-ghost" id="clearFilters">
+                Clear all filters
+              </button>
+              <button class="btn btn-ghost" id="markShown">
+                Mark everything in view as watched
+              </button>
+              <button class="btn btn-ghost danger" id="resetUniverse" data-reset-label>
+                Reset Loading… progress
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <main class="wrap list-wrap">
+        <div id="list" class="tl"></div>
+        <p class="empty" id="empty" hidden>Nothing matches those filters.</p>
+      </main>
+
+      <footer class="footer">
+        <div class="wrap footer-inner">
+          <a class="foot-link" href="pages/analytics.html">Analytics</a>
+          <span>Made by you · synced with your progress</span>
+          <span><a href="index.html">← All universes</a></span>
+        </div>
+      </footer>
+    </div>
+
+    <div class="sheet-backdrop" id="sheetBackdrop" hidden></div>
+    <aside class="sheet" id="sheet" hidden aria-label="Title details">
+      <button class="sheet-close" id="sheetClose" aria-label="Close">✕</button>
+      <div id="sheetBody"></div>
+    </aside>
+
+    <script src="assets/js/config.js?v=d5b16589"></script>
+    <script src="assets/js/store.js?v=eff81f32"></script>
+    <script src="assets/js/cloud.js?v=86fc6f90"></script>
+    <script src="assets/js/data/merges.js?v=cecf1ad9"></script>
+    <script src="assets/js/lightbox.js?v=d5f48017"></script>
+    <script src="assets/js/data/_films.js?v=c39e0f8a"></script>
+    <script src="assets/js/data/series/_counts.js?v=82fe4d27"></script>
+    <script src="assets/js/data/universes.js?v=66e64e19"></script>
+    <script src="assets/js/uservault.js?v=d7fb5efb"></script>
+    <script src="assets/js/modes.js?v=d5a9e85d"></script>
+    <script src="assets/js/data/countries.js?v=bd736471"></script>
+    <script src="assets/js/ratingraph.js?v=5378304f"></script>
+    <script src="assets/js/myuniverses.js?v=ce962e13"></script>
+    <script src="assets/js/titlesearch.js?v=811e8581"></script>
+    <script src="assets/js/tracker.js?v=d0e052a1"></script>
+    <script src="assets/js/uniedit.js?v=8b7e822a"></script>
+    <script src="assets/js/account.js?v=8a75cf76"></script>
+  </body>
+</html>

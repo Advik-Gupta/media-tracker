@@ -252,6 +252,19 @@ const Store = (() => {
       return { progress: !!obj.progress, prefs: n };
     },
 
+    /* Structured records (custom universes, edits to built-in ones). They live
+       in the same synced blob as progress, so accounts and backups carry them. */
+    getData(key, fallback) {
+      const v = cache.data[key];
+      return v === undefined ? fallback : v;
+    },
+
+    setData(key, value) {
+      if (value === undefined || value === null) delete cache.data[key];
+      else cache.data[key] = value;
+      commit();
+    },
+
     posterOf(key) {
       const map = cache.data.__posters;
       return (map && map[key]) || null;
@@ -404,6 +417,7 @@ const fmtRuntimeLong = (mins) => {
 };
 
 const fmtDate = (iso) => {
+  if (!iso) return "-";
   const d = new Date(iso + "T00:00:00");
   return d.toLocaleDateString("en-GB", {
     day: "numeric",
@@ -412,7 +426,7 @@ const fmtDate = (iso) => {
   });
 };
 
-const isFuture = (iso) => new Date(iso + "T00:00:00") > new Date();
+const isFuture = (iso) => !!iso && new Date(iso + "T00:00:00") > new Date();
 
 function initReveal(root = document) {
   const els = root.querySelectorAll(".reveal:not(.in)");

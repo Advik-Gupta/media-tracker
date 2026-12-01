@@ -912,7 +912,7 @@
   color: var(--bone);
 }
 
-#wlList { display: flex; flex-direction: column; gap: var(--s2); }
+#wlList.poster-grid { display: grid; }
 
 .wcard {
   display: grid;
