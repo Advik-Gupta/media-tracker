@@ -8,6 +8,7 @@
      __myUniverses  { id: { id, name, kind, tagline, accent, accent2,
                             created, items: [item] } }
      __uniEdits     { builtInId: { removed: [key], added: [item] } }
+     __uniKinds     { builtInId: kind }  (dragged to another section)
 
    An item is a plain record: { id, film?, link?, title, release,
    poster, mins, type, sub?, eps? }. `film` points into FILMS when the
@@ -25,8 +26,11 @@ window.MyUniverses = (() => {
 
   const UNI_KEY = "__myUniverses";
   const EDIT_KEY = "__uniEdits";
+  const KIND_KEY = "__uniKinds";
   const PAGE = "pages/movies/mine.html";
   const MOVIE_KINDS = new Set(["movie", "list", "artist"]);
+  const kindOf = (k) => (MOVIE_KINDS.has(k) ? k : "movie");
+  const KIND_NOUN = { movie: "universe", list: "list", artist: "artist" };
   const TV_TYPES = new Set(["show", "season", "series", "tv", "anime"]);
 
   const PALETTE = [
@@ -158,7 +162,7 @@ window.MyUniverses = (() => {
       },
       rel: {
         main: {
-          label: u.kind === "list" ? "On the list" : "In the universe",
+          label: { list: "On the list", artist: "In the filmography" }[u.kind] || "In the universe",
           rank: 0,
           color: u.accent,
           blurb: "",
@@ -174,7 +178,6 @@ window.MyUniverses = (() => {
   function registryEntry(u) {
     const n = (u.items || []).length;
     const first = (u.items || []).find((it) => posterOf(it));
-    const isList = u.kind === "list";
     return {
       id: u.id,
       custom: true,
@@ -188,7 +191,7 @@ window.MyUniverses = (() => {
       accent2: u.accent2,
       addedAt: u.created ? new Date(u.created).toISOString() : undefined,
       page: {
-        eyebrow: isList ? "Your list" : "Your universe",
+        eyebrow: `Your ${KIND_NOUN[u.kind] || "universe"}`,
         h1a: "",
         h1b: u.name,
         lede: u.tagline || "",
@@ -196,7 +199,7 @@ window.MyUniverses = (() => {
         footer: `${n} ${n === 1 ? "title" : "titles"} · made by you · synced with your progress`,
         filterLabel: "Decade",
         sortLabels: {
-          watch: isList ? "List order" : "Watch order",
+          watch: { list: "List order", artist: "Your order" }[u.kind] || "Watch order",
           release: "Release date",
           chrono: "Year",
           relevance: "Tier",
@@ -303,7 +306,38 @@ window.MyUniverses = (() => {
     cat.items = [...base, ...added];
   }
 
+  /* Built-in universes dragged into another section keep their page and
+     progress; only the section they are filed under changes. */
+  function applyKinds() {
+    const map = Store.getData(KIND_KEY, {}) || {};
+    UNIS().forEach((u) => {
+      if (u.custom || !MOVIE_KINDS.has(u.kind || "movie")) return;
+      if (!u.baseKind) u.baseKind = u.kind || "movie";
+      u.kind = MOVIE_KINDS.has(map[u.id]) ? map[u.id] : u.baseKind;
+    });
+  }
+
+  /* File a universe under movie / list / artist. Returns the kind it had. */
+  function setKind(id, kind) {
+    const u = UNIS().find((x) => x.id === id);
+    if (!u || !MOVIE_KINDS.has(kind)) return null;
+    const was = u.kind || "movie";
+    if (was === kind) return was;
+    if (isCustom(id)) {
+      update(id, { kind });
+      return was;
+    }
+    const map = clone(Store.getData(KIND_KEY, {}) || {});
+    if ((u.baseKind || was) === kind) delete map[id];
+    else map[id] = kind;
+    u.baseKind = u.baseKind || was;
+    u.kind = kind;
+    Store.setData(KIND_KEY, Object.keys(map).length ? map : null);
+    return was;
+  }
+
   function applyAll() {
+    applyKinds();
     const map = Store.getData(UNI_KEY, {}) || {};
     Object.values(map).forEach(registerCustom);
     UNIS()
@@ -343,7 +377,7 @@ window.MyUniverses = (() => {
     map[id] = {
       id,
       name: clean,
-      kind: kind === "list" ? "list" : "movie",
+      kind: kindOf(kind),
       tagline: String(tagline || "").trim(),
       accent,
       accent2,
@@ -362,7 +396,7 @@ window.MyUniverses = (() => {
     if (patch.name != null && String(patch.name).trim())
       next.name = String(patch.name).trim();
     if (patch.tagline != null) next.tagline = String(patch.tagline).trim();
-    if (patch.kind) next.kind = patch.kind === "list" ? "list" : "movie";
+    if (patch.kind) next.kind = kindOf(patch.kind);
     if (patch.cover != null) next.cover = String(patch.cover).trim();
     map[id] = next;
     saveMine(map);
@@ -433,6 +467,19 @@ window.MyUniverses = (() => {
     saveEdits(ed);
     applyEdits(id);
     return true;
+  }
+
+  /* Several at once, to one of your own. Skips what is already there. */
+  function addItems(id, items) {
+    const map = mine();
+    if (!map[id]) return 0;
+    const have = new Set(map[id].items.map((it) => it.id));
+    const fresh = items.filter((it) => it && it.id && !have.has(it.id));
+    const now = Date.now();
+    map[id].items.push(...fresh.map((it) => ({ ...it, added: now })));
+    saveMine(map);
+    registerCustom(map[id]);
+    return fresh.length;
   }
 
   function removeItem(id, key) {
@@ -555,6 +602,7 @@ window.MyUniverses = (() => {
       return JSON.stringify([
         Store.getData(UNI_KEY, null),
         Store.getData(EDIT_KEY, null),
+        Store.getData(KIND_KEY, null),
       ]);
     } catch (e) {
       return "";
@@ -577,6 +625,8 @@ window.MyUniverses = (() => {
 
   return {
     PAGE,
+    KIND_NOUN,
+    setKind,
     keyOf,
     isCustom,
     get,
@@ -587,6 +637,7 @@ window.MyUniverses = (() => {
     restore,
     contains,
     addItem,
+    addItems,
     removeItem,
     moveItem,
     copyItem,
@@ -629,8 +680,7 @@ window.MyUniverses = (() => {
     body.dataset.universe = "";
     set("uniCrumb", "/ Not found");
     set("uniEyebrow", "Not on this device");
-    set("uniH1a", "");
-    set("uniH1b", "Universe not found");
+    set("uniName", "Universe not found");
     set(
       "uniLede",
       "It may have been deleted, or made on another device that has not synced yet. If you are signed in, this page reloads by itself when it arrives.",
@@ -652,17 +702,28 @@ window.MyUniverses = (() => {
 
   set("uniCrumb", `/ ${u.name}`);
   set("uniEyebrow", entry.page.eyebrow);
-  set("uniH1a", "");
-  set("uniH1b", u.name);
+  set("uniName", u.name);
   set("uniLede", u.tagline || "");
   document.title = `${u.name} - Media Vault`;
+  const cover = document.getElementById("uniCover");
+  if (cover && entry.cover) {
+    const img = new Image();
+    img.alt = "";
+    img.onload = () => (cover.hidden = false);
+    img.src = entry.cover;
+    cover.replaceChildren(img);
+  }
 
-  const sw = document.querySelector(".viewswitch");
-  if (sw)
-    sw.innerHTML =
-      u.kind === "movie"
-        ? '<button data-view="timeline">Timeline</button><button data-view="rows">Compact</button>'
-        : '<button data-view="grid">Grid</button><button data-view="rows">List</button>';
+  /* The page is built as a timeline; lists and artists open as a grid. */
+  const [first, second] = document.querySelectorAll(".viewswitch button");
+  if (first && u.kind !== "movie") {
+    first.dataset.view = "grid";
+    first.title = "Grid";
+    first.innerHTML =
+      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="6.5" height="6.5" rx="1"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1"/></svg><span>Grid</span>';
+    second.title = "List";
+    second.querySelector("span").textContent = "List";
+  }
 
   const labels = entry.page.sortLabels;
   document.querySelectorAll("#sortChips [data-sort]").forEach((b) => {

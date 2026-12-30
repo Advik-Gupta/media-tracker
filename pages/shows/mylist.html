@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <base href="../../" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="color-scheme" content="dark light" />
     <style>@view-transition { navigation: auto; }</style>
     <meta name="theme-color" content="#121110" />
@@ -31,20 +31,20 @@
     </script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Fjalla+One&family=Inter:wght@400;450;500;600;650;700&family=Agdasima:wght@400;700&family=Shippori+Mincho:wght@500;700&display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400..700&family=Shippori+Mincho:wght@500;700&display=swap" rel="stylesheet" />
     <link rel="manifest" href="manifest.json" />
     <link rel="apple-touch-icon" href="assets/img/pwa/apple-touch-icon.png" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="Media Vault" />
-    <link rel="stylesheet" href="assets/css/libraries.css?v=1723bbfb" />
+    <link rel="stylesheet" href="assets/css/libraries.css?v=1d31e761" />
 
     <title>My List - Shows - Media Vault</title>
     <meta name="description" content="Shows and anime you mean to get to, kept as a reference until you decide." />
-    <link rel="stylesheet" href="assets/css/base.css?v=49bdc19b" />
+    <link rel="stylesheet" href="assets/css/base.css?v=b175ee6c" />
     <link rel="stylesheet" href="assets/css/universes.css?v=bf467d08" />
-    <link rel="stylesheet" href="assets/css/home.css?v=24921612" />
+    <link rel="stylesheet" href="assets/css/home.css?v=55445341" />
     <link rel="icon" href="assets/img/brand/logo.svg" type="image/svg+xml" />
   </head>
   <body data-mode="show" class="u-wishlist">
@@ -61,15 +61,10 @@
         </div>
       </header>
 
-      <section class="hero wrap">
-        <p class="eyebrow reveal">My List &middot; Shows</p>
-        <h1 class="reveal" style="--d:60ms">
-          Worth a look,<br /><span class="hero-accent">not worth deciding on yet.</span>
-        </h1>
-        <p class="lede reveal" style="--d:130ms">
-          Type a name to save it here as a reference - poster, year and a blurb, nothing
-          more. It does not join your shows until you say so.
-        </p>
+      <section class="hero wrap list-head">
+        <h1 class="reveal">My List</h1>
+        <p class="lede reveal">Shows to look into later. Nothing here counts towards your shows until you add it.</p>
+
 
         <div class="wl-search reveal" style="--d:200ms">
           <input id="wishInput" type="text" autocomplete="off" spellcheck="false"
@@ -94,12 +89,14 @@
       </footer>
     </div>
 
+    <script src="assets/js/vendor/gsap.min.js?v=93bb9d97"></script>
+    <script src="assets/js/motion.js?v=7afa1f45"></script>
     <script src="assets/js/config.js?v=d5b16589"></script>
-    <script src="assets/js/store.js?v=eff81f32"></script>
+    <script src="assets/js/store.js?v=3430014e"></script>
     <script src="assets/js/cloud.js?v=86fc6f90"></script>
-    <script src="assets/js/uservault.js?v=d7fb5efb"></script>
-    <script src="assets/js/lightbox.js?v=d5f48017"></script>
-    <script src="assets/js/modes.js?v=d5a9e85d"></script>
+    <script src="assets/js/uservault.js?v=d1d4561f"></script>
+    <script src="assets/js/lightbox.js?v=470f7c13"></script>
+    <script src="assets/js/modes.js?v=7c95b4f2"></script>
     <script src="assets/js/wishlist.js?v=e6c7042e"></script>
     <script src="assets/js/account.js?v=8a75cf76"></script>
   </body>

@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <base href="../../" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="color-scheme" content="dark light" />
     <style>@view-transition { navigation: auto; }</style>
     <meta name="theme-color" content="#121110" />
@@ -31,24 +31,24 @@
     </script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Fjalla+One&family=Inter:wght@400;450;500;600;650;700&family=Agdasima:wght@400;700&family=Shippori+Mincho:wght@500;700&display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400..700&family=Shippori+Mincho:wght@500;700&display=swap" rel="stylesheet" />
     <link rel="manifest" href="manifest.json" />
     <link rel="apple-touch-icon" href="assets/img/pwa/apple-touch-icon.png" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="Media Vault" />
-    <link rel="stylesheet" href="assets/css/libraries.css?v=1723bbfb" />
+    <link rel="stylesheet" href="assets/css/libraries.css?v=1d31e761" />
 
     <title>Loading - Media Vault</title>
     <meta
       name="description"
       content="Every season and episode, with ratings."
     />
-    <link rel="stylesheet" href="assets/css/base.css?v=49bdc19b" />
+    <link rel="stylesheet" href="assets/css/base.css?v=b175ee6c" />
     <link rel="stylesheet" href="assets/css/universes.css?v=bf467d08" />
-    <link rel="stylesheet" href="assets/css/tracker.css?v=ae928430" />
-    <link rel="stylesheet" href="assets/css/series.css?v=7b4ac3be" />
+    <link rel="stylesheet" href="assets/css/tracker.css?v=6852bd1b" />
+    <link rel="stylesheet" href="assets/css/series.css?v=59c98bcf" />
     <link rel="icon" href="assets/img/brand/logo.svg" type="image/svg+xml" />
   </head>
   <body data-mode="anime" data-universe="" class="u-view">
@@ -89,44 +89,35 @@
         <div class="progress-rail"><i id="progressRail"></i></div>
         <div class="wrap ctrl-summary">
           <div class="ring-wrap">
-            <svg class="ring" viewBox="0 0 44 44" aria-hidden="true">
-              <circle class="ring-bg" cx="22" cy="22" r="19" />
-              <circle class="ring-fg" cx="22" cy="22" r="19" id="ringFg" />
-            </svg>
-            <span class="ring-label" id="ringLabel">0%</span>
-          </div>
-          <div class="summary-figures">
-            <div class="figure">
-              <b id="figWatched">0</b><span>watched</span>
+              <svg class="ring" viewBox="0 0 44 44" aria-hidden="true">
+                <circle class="ring-bg" cx="22" cy="22" r="19" />
+                <circle class="ring-fg" cx="22" cy="22" r="19" id="ringFg" />
+              </svg>
+              <span class="ring-label" id="ringLabel">0%</span>
             </div>
-            <div class="figure">
-              <b id="figTotal">0</b><span>episodes</span>
+            <div class="summary-figures">
+              <p class="sum-main"><b id="figWatched">0</b> of <span id="figTotal">0</span> episodes</p>
+              <p class="sum-sub"><span id="figLeft">0</span> left · <span id="figTime">0h</span><span id="figShown" hidden></span></p>
             </div>
-            <div class="figure">
-              <b id="figLeft">0</b><span>remaining</span>
-            </div>
-            <div class="figure">
-              <b id="figTime">0h</b><span>left to watch</span>
-            </div>
-          </div>
           <span class="topbar-spacer"></span>
           <div class="ctrl-buttons">
-            <button class="btn btn-ghost" id="markOngoing" aria-pressed="false">
-              Mark ongoing
+            <button class="btn" id="markOngoing" aria-pressed="false">
+              Mark as airing
             </button>
             <button class="btn btn-accent" id="addToLibrary" hidden>+ Add to my library</button>
             <div class="ctrl-menu">
-              <button class="btn btn-ghost" id="viewMenuBtn" aria-haspopup="true" aria-expanded="false">View <span aria-hidden="true">▾</span></button>
+              <button class="btn" id="viewMenuBtn" aria-haspopup="true" aria-expanded="false">View <span class="chev" aria-hidden="true"></span></button>
               <div class="ctrl-menu-panel" id="viewMenuPanel" hidden>
                 <button type="button" class="switch" id="absNum" role="switch" aria-checked="false" hidden title="Number episodes 1 to the end and show them as one list, ignoring seasons"><span class="switch-track"><span class="switch-knob"></span></span><span>Continuous episodes</span></button>
                 <button type="button" class="switch on" id="arcsView" role="switch" aria-checked="true" hidden title="Show arc lines in the episode list"><span class="switch-track"><span class="switch-knob"></span></span><span>Arc lines</span></button>
                 <button class="btn btn-ghost" id="hideWatched" aria-pressed="false">Hide watched</button>
                 <button class="btn btn-ghost" id="denseView" aria-pressed="false" title="Ratings only">Compact tiles</button>
                 <button class="btn btn-ghost" id="collapseAll">Collapse all</button>
+                <button class="btn btn-ghost danger" id="resetShow">Clear all progress</button>
               </div>
             </div>
-            <button class="btn btn-ghost" id="editPage" hidden>Edit page</button>
-            <button class="btn btn-ghost danger" id="resetShow">Reset</button>
+            <button class="btn" id="editPage" hidden>Edit page</button>
+
           </div>
         </div>
       </div>
@@ -156,18 +147,20 @@
       </footer>
     </div>
 
+    <script src="assets/js/vendor/gsap.min.js?v=93bb9d97"></script>
+    <script src="assets/js/motion.js?v=7afa1f45"></script>
     <script src="assets/js/config.js?v=d5b16589"></script>
-    <script src="assets/js/store.js?v=eff81f32"></script>
+    <script src="assets/js/store.js?v=3430014e"></script>
     <script src="assets/js/cloud.js?v=86fc6f90"></script>
     <script src="assets/js/data/merges.js?v=cecf1ad9"></script>
-    <script src="assets/js/lightbox.js?v=d5f48017"></script>
+    <script src="assets/js/lightbox.js?v=470f7c13"></script>
     <script src="assets/js/data/_films.js?v=c39e0f8a"></script>
-    <script src="assets/js/modes.js?v=d5a9e85d"></script>
+    <script src="assets/js/modes.js?v=7c95b4f2"></script>
     <script src="assets/js/data/series/_counts.js?v=82fe4d27"></script>
-    <script src="assets/js/uservault.js?v=d7fb5efb"></script>
-    <script src="assets/js/arcs.js?v=95dac1e6"></script>
-    <link rel="preload" as="script" id="seriesSrc" href="assets/js/series.js?v=96176ce3" />
-    <link rel="preload" as="script" id="pageEditSrc" href="assets/js/pageedit.js?v=7b76f612" />
+    <script src="assets/js/uservault.js?v=d1d4561f"></script>
+    <script src="assets/js/arcs.js?v=6126eb2a"></script>
+    <link rel="preload" as="script" id="seriesSrc" href="assets/js/series.js?v=1626df9e" />
+    <link rel="preload" as="script" id="pageEditSrc" href="assets/js/pageedit.js?v=52a6d6e2" />
     <script src="assets/js/ratingraph.js?v=5378304f"></script>
     <script src="assets/js/omdb.js?v=3461ca33"></script>
     <script src="assets/js/seriesview.js?v=9228fd23"></script>

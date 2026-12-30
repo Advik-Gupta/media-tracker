@@ -90,17 +90,6 @@ html[data-theme="light"]:has(body[data-mode="movie"]) { background: #f6efe4; }
 html[data-theme="light"]:has(body[data-mode="show"]) { background: #eef3f4; }
 html[data-theme="light"]:has(body[data-mode="anime"]) { background: #f4ede1; }
 
-body[data-mode="show"] h1 {
-  font-family: var(--sans);
-  font-weight: 700;
-  letter-spacing: -0.035em;
-  line-height: 1.05;
-}
-body[data-mode="show"] .eyebrow {
-  font-family: var(--mono);
-  font-size: 15px;
-  letter-spacing: 0.12em;
-}
 body[data-mode="anime"] h1,
 body[data-mode="anime"] h2,
 body[data-mode="anime"] .uni-card h3 {
@@ -118,251 +107,36 @@ body[data-mode="anime"] .section-bar h2::after {
   color: var(--accent);
 }
 
-.hero { position: relative; }
-.hero-art {
-  position: absolute;
-  right: 48px;
-  top: var(--s4);
-  pointer-events: none;
-}
-
-.ticket {
-  display: flex;
-  width: 330px;
-  height: 148px;
-  color: var(--accent);
-  font-family: var(--display);
-  text-transform: uppercase;
-  transform: rotate(-4deg);
-  top: calc(var(--s4) + 12px);
-}
-.ticket-main,
-.ticket-stub {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-  border: 1.5px solid var(--accent);
-  background: color-mix(in srgb, var(--accent) 7%, var(--bg));
-}
-.ticket-main {
-  flex: 1;
-  border-right: 0;
-  border-radius: 10px 0 0 10px;
-  -webkit-mask: radial-gradient(circle 9px at 100% 0, transparent 98%, #000) top / 100% 51% no-repeat, radial-gradient(circle 9px at 100% 100%, transparent 98%, #000) bottom / 100% 51% no-repeat;
-  mask: radial-gradient(circle 9px at 100% 0, transparent 98%, #000) top / 100% 51% no-repeat, radial-gradient(circle 9px at 100% 100%, transparent 98%, #000) bottom / 100% 51% no-repeat;
-}
-.ticket-stub {
-  width: 84px;
-  border-left: 1.5px dashed var(--accent);
-  border-radius: 0 10px 10px 0;
-  -webkit-mask: radial-gradient(circle 9px at 0 0, transparent 98%, #000) top / 100% 51% no-repeat, radial-gradient(circle 9px at 0 100%, transparent 98%, #000) bottom / 100% 51% no-repeat;
-  mask: radial-gradient(circle 9px at 0 0, transparent 98%, #000) top / 100% 51% no-repeat, radial-gradient(circle 9px at 0 100%, transparent 98%, #000) bottom / 100% 51% no-repeat;
-}
-.ticket-main::before,
-.ticket-main::after {
+/* Each library signs its home header with one quiet mark. */
+.home-hero { position: relative; }
+.home-hero::after {
   content: "";
   position: absolute;
-  left: 14px;
-  right: 22px;
-  height: 1px;
-  background: var(--accent);
-  opacity: 0.5;
+  left: 24px;
+  right: 24px;
+  bottom: 0;
 }
-.ticket-main::before { top: 12px; }
-.ticket-main::after { bottom: 12px; }
-.ticket small {
-  font-family: var(--sans);
-  font-size: 10px;
-  font-weight: 600;
-  letter-spacing: 0.22em;
-  opacity: 0.85;
+@media (min-width: 900px) { .home-hero::after { left: 48px; right: 48px; } }
+@media (max-width: 640px) { .home-hero::after { left: 16px; right: 16px; } }
+body[data-mode="movie"] .home-hero::after {
+  height: 6px;
+  background: radial-gradient(circle 2px at 3px 3px, color-mix(in srgb, var(--accent) 70%, transparent) 96%, transparent) 0 0 / 16px 6px repeat-x;
 }
-.ticket b {
-  font-size: 44px;
-  font-weight: 400;
-  letter-spacing: 0.04em;
-  line-height: 1;
-}
-.ticket-stub b {
-  font-family: var(--mono);
-  font-size: 24px;
-  writing-mode: vertical-rl;
-  letter-spacing: 0.1em;
-}
-.ticket-stub small { writing-mode: vertical-rl; }
-.ticket-stub { flex-direction: row; gap: 6px; }
-
-.osd {
-  width: 300px;
-  height: 196px;
-  padding: 18px 20px;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  border: 1px solid var(--line-strong);
-  border-radius: 22px / 26px;
-  background: #060b0d;
-  color: #5ed3c6;
-  font-family: var(--mono);
-  text-transform: uppercase;
-  overflow: hidden;
-  box-shadow: inset 0 0 40px rgba(94, 211, 198, 0.08);
-}
-.osd::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: repeating-linear-gradient(to bottom, rgba(0, 0, 0, 0.35) 0 1px, transparent 1px 3px);
-  pointer-events: none;
-}
-.osd::after {
-  content: "";
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: -30%;
-  height: 30%;
-  background: linear-gradient(to bottom, transparent, rgba(94, 211, 198, 0.1), transparent);
-  animation: osd-sweep 5s linear infinite;
-}
-@keyframes osd-sweep { to { top: 110%; } }
-.osd-top {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-}
-.osd-ch {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-  text-shadow: 0 0 12px rgba(94, 211, 198, 0.55);
-}
-.osd-ch small { font-size: 18px; letter-spacing: 0.1em; }
-.osd-ch b { font-size: 68px; font-weight: 700; line-height: 0.9; }
-.osd-live {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  font-size: 15px;
-  letter-spacing: 0.12em;
-  color: #ff6a5c;
-}
-.osd-live::before {
-  content: "";
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: currentColor;
-  animation: osd-blink 1.4s steps(2, jump-none) infinite;
-}
-@keyframes osd-blink { 50% { opacity: 0.15; } }
-.osd-line { font-size: 15px; letter-spacing: 0.14em; opacity: 0.8; }
-.osd-bars { display: flex; height: 22px; }
-.osd-bars i { flex: 1; }
-.osd-bars i:nth-child(1) { background: #c9c9c4; }
-.osd-bars i:nth-child(2) { background: #cfc64f; }
-.osd-bars i:nth-child(3) { background: #55c8c8; }
-.osd-bars i:nth-child(4) { background: #58c267; }
-.osd-bars i:nth-child(5) { background: #c05fc0; }
-.osd-bars i:nth-child(6) { background: #cf5346; }
-.osd-bars i:nth-child(7) { background: #4a62c8; }
-
-.hero-emblem {
-  width: 200px;
-  height: 200px;
-  background: color-mix(in srgb, var(--text) 30%, transparent);
-  -webkit-mask: url("../img/brand/emblem-anime.svg") center / contain no-repeat;
-  mask: url("../img/brand/emblem-anime.svg") center / contain no-repeat;
-}
-body[data-mode="anime"] .hero:has(.hero-emblem)::before {
-  content: "";
-  position: absolute;
-  right: calc(48px + 100px - 26px);
-  top: calc(var(--s4) + 38px);
-  width: 52px;
-  height: 52px;
-  border-radius: 50%;
-  background: var(--accent);
-  animation: sun-rise 1.2s var(--ease) both;
-}
-@keyframes sun-rise {
-  from { transform: translateY(46px); opacity: 0; }
-}
-body[data-mode="anime"] .hero:has(.hero-emblem)::after {
-  content: "アニメ鑑賞録";
-  position: absolute;
-  right: calc(48px + 200px + 24px);
-  top: var(--s4);
-  height: 200px;
-  text-align: center;
-  writing-mode: vertical-rl;
-  font-family: "Shippori Mincho", "Hiragino Mincho ProN", "Yu Mincho", serif;
-  font-size: 15px;
-  letter-spacing: 0.5em;
-  color: var(--dim);
-}
-
-.hero:has(.hero-art) .hero-stats {
-  position: relative;
-  border-top: 0;
-}
-.hero:has(.hero-art) .hero-stats::before {
-  content: "";
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: -5px;
-}
-body[data-mode="movie"] .hero:has(.hero-art) .hero-stats::before,
-body[data-mode="movie"] .hero:has(.hero-art) .hero-stats::after {
-  content: "";
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: -5px;
-  height: 8px;
-  background: radial-gradient(circle 3px at 4px 4px, var(--accent) 96%, transparent) 0 0 / 32px 8px repeat-x;
-  animation: bulbs 1.6s steps(2, jump-none) infinite;
-}
-body[data-mode="movie"] .hero:has(.hero-art) .hero-stats::after {
-  background-position: 16px 0;
-  animation-delay: -0.8s;
-}
-@keyframes bulbs { 50% { opacity: 0.22; } }
-body[data-mode="show"] .hero:has(.hero-art) .hero-stats::before {
-  height: 4px;
-  top: -2px;
+body[data-mode="show"] .home-hero::after {
+  height: 3px;
   background: linear-gradient(to right, #c9c9c4 0 14.28%, #cfc64f 0 28.57%, #55c8c8 0 42.85%, #58c267 0 57.14%, #c05fc0 0 71.42%, #cf5346 0 85.71%, #4a62c8 0);
-  opacity: 0.8;
+  opacity: 0.75;
 }
-body[data-mode="anime"] .hero:has(.hero-art) .hero-stats::before {
+body[data-mode="anime"] .home-hero::after {
   height: 14px;
-  top: -8px;
   background: var(--line-strong);
   -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='14' fill='none' stroke='%23000' stroke-width='1.2'%3E%3Cpath d='M0 14a14 14 0 0 1 28 0M5 14a9 9 0 0 1 18 0M10 14a4 4 0 0 1 8 0'/%3E%3C/svg%3E") 0 0 / 28px 14px repeat-x;
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='14' fill='none' stroke='%23000' stroke-width='1.2'%3E%3Cpath d='M0 14a14 14 0 0 1 28 0M5 14a9 9 0 0 1 18 0M10 14a4 4 0 0 1 8 0'/%3E%3C/svg%3E") 0 0 / 28px 14px repeat-x;
 }
 
-body[data-mode="anime"] .uni-card { border-radius: 4px; }
-body[data-mode="anime"] .uni-card::after {
-  content: "";
-  position: absolute;
-  left: 0;
-  top: 0;
-  bottom: 0;
-  z-index: 3;
-  width: 3px;
-  background: var(--accent);
-  transform: scaleY(0);
-  transform-origin: top;
-  transition: transform var(--dur-3) var(--ease);
-}
-body[data-mode="anime"] .uni-card:hover::after { transform: scaleY(1); }
-body[data-mode="show"] .uni-card { border-radius: 14px / 16px; }
-body[data-mode="movie"] .uni-card { border-radius: 3px; }
+body[data-mode="movie"] { --card-r: 6px; }
+body[data-mode="show"] { --card-r: 14px; }
+body[data-mode="anime"] { --card-r: 3px; }
 
 .petals {
   position: fixed;
@@ -418,13 +192,6 @@ body[data-mode="movie"] .uni-card { border-radius: 3px; }
   to { clip-path: inset(0 0 0 0); }
 }
 
-@media (max-width: 1100px) {
-  .hero-art,
-  body[data-mode="anime"] .hero:has(.hero-emblem)::before,
-  body[data-mode="anime"] .hero:has(.hero-emblem)::after {
-    display: none;
-  }
-}
 @media (prefers-reduced-motion: reduce) {
   .petals { display: none; }
 }

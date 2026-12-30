@@ -3,10 +3,10 @@
   const root = el("analytics");
   if (!root) return;
 
-  const UNIS = typeof UNIVERSES !== "undefined" ? UNIVERSES : [];
+  let UNIS = typeof UNIVERSES !== "undefined" ? UNIVERSES.slice() : [];
   const CATS = window.CATALOGUES || {};
-  const COUNTS = window.SERIES_COUNTS || {};
-  const EPS = window.EP_STATS || {};
+  const COUNTS = { ...(window.SERIES_COUNTS || {}) };
+  const EPS = { ...(window.EP_STATS || {}) };
 
   const esc = (s) =>
     String(s == null ? "" : s).replace(
@@ -15,7 +15,7 @@
     );
 
   const VAULT_OF = (u) =>
-    ({ list: "movie", showlist: "show", animelist: "anime" })[u.kind] ||
+    ({ list: "movie", artist: "movie", showlist: "show", animelist: "anime" })[u.kind] ||
     u.kind ||
     "movie";
 
@@ -27,6 +27,48 @@
   ];
 
   const state = { vault: "all" };
+
+  /* Series are counted from your own shows and anime, the same ones their
+     home pages list. A built-in series only counts if you ticked some of it
+     and are not already tracking it yourself. */
+  if (typeof UserVault !== "undefined") {
+    const all = Store.exportAll();
+    const now = Date.now();
+    UNIS = UNIS.filter((u) => {
+      if (u.kind !== "show" && u.kind !== "anime") return true;
+      const shows = (COUNTS[u.id] && COUNTS[u.id].perShow) || [];
+      if (shows.some((sh) => UserVault.has(sh.id))) return false;
+      return Object.keys(all[u.id] || {}).length > 0;
+    });
+    UserVault.list().forEach((x) => {
+      const data = UserVault.data(x.uni);
+      if (!data) return;
+      const eps = {};
+      data.shows.forEach((sh) =>
+        (sh.seasons || []).forEach((se) =>
+          se.episodes.forEach((ep) => {
+            if (!(ep.d ? new Date(ep.d).getTime() <= now : ep.r != null)) return;
+            eps[`e${sh.id}-${se.n}x${ep.n}`] = [
+              ep.r != null ? Math.round(ep.r * 10) : null,
+              ep.m || 0,
+              Number(String(ep.d || "").slice(0, 4)) || 0,
+              ep.t,
+            ];
+          }),
+        ),
+      );
+      EPS[x.uni] = eps;
+      COUNTS[x.uni] = UserVault.countsFor(data);
+      const host = UserVault.hostOf(x.id);
+      UNIS.push({
+        id: x.uni,
+        name: x.name,
+        kind: x.kind,
+        cover: x.poster,
+        href: `pages/${x.kind === "anime" ? "anime" : "shows"}/view.html?id=${host}`,
+      });
+    });
+  }
 
   const store = Store.exportAll();
   const EP_KEY = /^e\d+-\d+x\d+$/;
@@ -60,6 +102,9 @@
 
       let uTotal = 0;
       let uDone = 0;
+      /* The same film can sit on several shelves; a library counts it once. */
+      let vTotal = 0;
+      let vDone = 0;
 
       if (meta && EPS[u.id]) {
         for (const [key, [r10, mins, year, epTitle]] of Object.entries(
@@ -112,7 +157,9 @@
           seen.add(key);
 
           if (first) titles += 1;
-          uTotal += meta && EPS[u.id] ? 0 : 1;
+          const counts = !(meta && EPS[u.id]);
+          if (counts) uTotal += 1;
+          if (counts && first) vTotal += 1;
 
           const d = it.release
             ? Math.floor(Number(it.release.slice(0, 4)) / 10) * 10
@@ -133,7 +180,8 @@
           }
 
           if (watchedNow) {
-            if (!(meta && EPS[u.id])) uDone += 1;
+            if (counts) uDone += 1;
+            if (counts && first) vDone += 1;
             if (first) {
               watched += 1;
               minutes += it.mins || 0;
@@ -148,8 +196,9 @@
       }
 
       const v = byVault.get(vault) || { total: 0, done: 0 };
-      v.total += uTotal;
-      v.done += uDone;
+      const eps = meta && EPS[u.id];
+      v.total += eps ? uTotal : vTotal;
+      v.done += eps ? uDone : vDone;
       byVault.set(vault, v);
 
       const perShow = (meta && meta.perShow) || [];
@@ -298,7 +347,7 @@
     if (!m) return rec.title || rec.key;
 
     const tmdb = Number(m[1]);
-    const meta = (window.SERIES_COUNTS || {})[rec.uni.id];
+    const meta = COUNTS[rec.uni.id];
     const show = ((meta && meta.perShow) || []).find((s) => s.id === tmdb);
     const showName = (show && show.title) || rec.uni.name;
 
@@ -435,6 +484,106 @@
     </section>`;
   }
 
+  /* ---------- when it was watched ---------- */
+
+  const DAY = 86400000;
+  const WEEKS = 26;
+  const dayKey = (t) => {
+    const x = new Date(t);
+    return `${x.getFullYear()}-${x.getMonth()}-${x.getDate()}`;
+  };
+  const EP = /^e(\d+)-(\d+)x(\d+)$/;
+
+  /* A log entry back to something readable: { title, sub, href, vault }. */
+  function readEntry({ bucket, id }) {
+    const m = id.match(EP);
+    if (m) {
+      const code = `S${m[2]} E${m[3]}`;
+      const own = typeof UserVault !== "undefined" && UserVault.entry(m[1]);
+      if (own)
+        return {
+          title: own.name,
+          sub: code,
+          href: `pages/${own.kind === "anime" ? "anime" : "shows"}/view.html?id=${m[1]}`,
+          vault: own.kind,
+          poster: own.poster,
+        };
+      const u = UNIS.find((x) => x.id === bucket);
+      const meta = COUNTS[bucket];
+      const show = ((meta && meta.perShow) || []).find((x) => String(x.id) === m[1]);
+      return u && { title: show ? show.title : u.name, sub: code, href: u.href, vault: VAULT_OF(u), poster: (show && show.poster) || u.cover };
+    }
+    const f = typeof FILMS !== "undefined" && FILMS[id];
+    if (f)
+      return { title: f.title, sub: String(f.release || "").slice(0, 4), href: `pages/movies/view.html?film=${encodeURIComponent(id)}`, vault: "movie", poster: f.poster };
+    if (bucket.startsWith("__seen_")) return { title: id, sub: "", href: "pages/watchlist.html", vault: "movie" };
+    for (const u of UNIS) {
+      const cat = CATS[u.id];
+      if (!cat || (bucket !== "__shared" && u.id !== bucket)) continue;
+      const it = (cat.items || []).find((x) => (bucket === "__shared" ? x.link === id : x.id === id));
+      if (it) return { title: it.title, sub: String(it.release || "").slice(0, 4), href: u.href, vault: VAULT_OF(u), poster: it.poster };
+    }
+    return null;
+  }
+
+  function activityPanel() {
+    const log = Store.seenLog()
+      .map((e) => ({ ...e, ...(readEntry(e) || {}) }))
+      .filter((e) => e.title && (state.vault === "all" || e.vault === state.vault));
+    if (!log.length)
+      return `<section class="a-panel a-activity">
+        <h2>Recent activity</h2>
+        <p class="a-empty">Dates are kept from now on. Tick something and it shows up here.</p>
+      </section>`;
+
+    const per = new Map();
+    log.forEach((e) => per.set(dayKey(e.at), (per.get(dayKey(e.at)) || 0) + 1));
+
+    const today = new Date();
+    today.setHours(12, 0, 0, 0);
+    const start = new Date(today.getTime() - ((WEEKS - 1) * 7 + ((today.getDay() + 6) % 7)) * DAY);
+    const max = Math.max(...per.values());
+    const cells = [];
+    for (let t = start.getTime(); t <= today.getTime() + 1000; t += DAY) {
+      const n = per.get(dayKey(t)) || 0;
+      const lvl = n ? Math.max(1, Math.ceil((n / max) * 4)) : 0;
+      cells.push(
+        `<i data-l="${lvl}" title="${n ? `${n} watched` : "Nothing"} on ${new Date(t).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}"></i>`,
+      );
+    }
+
+    let run = 0;
+    for (let t = today.getTime(); ; t -= DAY) {
+      if (per.has(dayKey(t))) run += 1;
+      else if (t !== today.getTime()) break;
+    }
+    const month = log.filter((e) => {
+      const d = new Date(e.at);
+      return d.getMonth() === today.getMonth() && d.getFullYear() === today.getFullYear();
+    }).length;
+
+    return `<section class="a-panel a-activity">
+      <div class="a-act-cal">
+        <h2>Recent activity</h2>
+        <p class="a-sub">${month} watched this month${run > 1 ? ` · ${run} days in a row` : ""}</p>
+        <div class="cal" role="img" aria-label="Titles watched per day over the last ${WEEKS} weeks">${cells.join("")}</div>
+        <p class="cal-key">Less <i data-l="0"></i><i data-l="1"></i><i data-l="2"></i><i data-l="3"></i><i data-l="4"></i> More</p>
+      </div>
+      <ol class="a-recent">
+        ${log
+          .slice(0, 6)
+          .map(
+            (e) => `<li><a href="${esc(e.href)}">
+              <span class="a-thumb">${e.poster ? `<img src="${esc(e.poster)}" alt="" loading="lazy" onerror="this.remove()">` : ""}</span>
+              <span><b>${esc(e.title)}</b><small>${esc(e.sub)}</small></span>
+              <time>${new Date(e.at).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}</time></a></li>`,
+          )
+          .join("")}
+      </ol>
+    </section>`;
+  }
+
+  let first = true;
   function render() {
     const d = gather();
 
@@ -461,6 +610,8 @@
 
       <section class="a-stats">${headlineCards(d, totalDone, totalAll)}</section>
 
+      ${activityPanel()}
+
       <div class="a-row">
         <section class="a-panel a-ring-panel">
           <h2>Overall</h2>
@@ -470,7 +621,7 @@
               .sort((a, b) => b[1].done - a[1].done)
               .map(
                 ([k, v]) => `<div class="vl-row">
-                  <span class="vl-name">${esc(k)}</span>
+                  <span class="vl-name">${{ movie: "Movies", show: "Shows", anime: "Anime" }[k] || esc(k)}</span>
                   <span class="vl-track"><i style="width:${v.total ? (v.done / v.total) * 100 : 0}%"></i></span>
                   <span class="vl-val">${v.done} / ${v.total}</span>
                 </div>`,
@@ -484,7 +635,7 @@
           <p class="a-sub">Everything you have finished, by when it came out.</p>
           ${columns(
             d.byDecade.map(([dec, row]) => ({
-              label: `${String(dec).slice(2)}s`,
+              label: String(dec),
               value: row.done,
               title: `${dec}s - ${row.done} of ${row.total} finished`,
             })),
@@ -601,36 +752,21 @@
     countUp();
   }
 
-  let renderToken = 0;
-
   function countUp() {
-    const token = ++renderToken;
-
-    root.querySelectorAll("[data-count]").forEach((node) => {
-      const target = Number(node.dataset.count);
-      if (!Number.isFinite(target)) {
-        node.textContent = node.dataset.count;
-        return;
-      }
-
-      const final = target.toLocaleString();
-      node.textContent = final;
-
-      const start = performance.now();
-      const step = (now) => {
-        if (token !== renderToken) {
-          node.textContent = final;
-          return;
-        }
-        const p = Math.min(Math.max((now - start) / 700, 0), 1);
-        node.textContent = Math.round(
-          target * (1 - Math.pow(1 - p, 3)),
-        ).toLocaleString();
-        if (p < 1) requestAnimationFrame(step);
-        else node.textContent = final;
-      };
-      requestAnimationFrame(step);
-    });
+    root.querySelectorAll("[data-count]").forEach((n) =>
+      Motion.count(n, Number(n.dataset.count) || 0, (v) => Math.round(v).toLocaleString()),
+    );
+    if (first) Motion.enter(root.querySelectorAll(".a-stats .acard, .a-panel"));
+    first = false;
+    if (Motion.on()) {
+      const seen = (sel) => [...root.querySelectorAll(sel)].filter((n) => Motion.inView(n));
+      const cols = seen(".col-bar");
+      const rows = seen(".barrow-track i, .vl-track i");
+      if (cols.length)
+        Motion.gsap.from(cols, { scaleY: 0, transformOrigin: "bottom", duration: 0.5, stagger: 0.02, clearProps: "transform" });
+      if (rows.length)
+        Motion.gsap.from(rows, { scaleX: 0, transformOrigin: "left", duration: 0.5, stagger: 0.02, clearProps: "transform" });
+    }
   }
 
   render();

@@ -9,7 +9,7 @@
   const MODE = document.body.dataset.mode || "movie";
   const LIST_IDS = new Set(
     (MODE === "movie"
-      ? ALL.filter((u) => u.kind === "list")
+      ? ALL.filter((u) => ["list", "movie", "artist"].includes(u.kind || "movie"))
       : ALL.filter((u) => u.kind === MODE)
     ).map((u) => u.id),
   );
@@ -73,7 +73,26 @@
     return [SEEN_BUCKET, String(e.title).toLowerCase().trim()];
   }
 
+  const LENGTHS = {
+    any: { label: "Any length", ok: () => true },
+    short: { label: "Under 1h 40m", ok: (m) => m > 0 && m <= 100 },
+    normal: { label: "Under 2h 10m", ok: (m) => m > 0 && m <= 130 },
+    long: { label: "Over 2h 10m", ok: (m) => m > 130 },
+  };
+  const minsOf = ({ it, watchlistEntry }) => {
+    const k = it.film || (watchlistEntry && watchlistEntry.film);
+    const reg = k && typeof FILMS !== "undefined" ? FILMS[k] : null;
+    return it.mins || (reg && reg.mins) || 0;
+  };
+  const genresOf = ({ it, watchlistEntry }) => {
+    const k = it.film || (watchlistEntry && watchlistEntry.film);
+    const reg = k && typeof FILMS !== "undefined" ? FILMS[k] : null;
+    return (Array.isArray(it.genres) && it.genres.length ? it.genres : reg && reg.genres) || [];
+  };
+
   const state = {
+    length: "any",
+    genre: "",
     onlyUnwatched: true,
     source: "all",
     current: null,
@@ -92,7 +111,11 @@
   if (!el.modal) return;
 
   function candidates() {
-    let c = pool();
+    let c = pool().filter(
+      (x) =>
+        LENGTHS[state.length].ok(minsOf(x)) &&
+        (!state.genre || genresOf(x).includes(state.genre)),
+    );
     if (state.onlyUnwatched) {
       const unwatched = c.filter(
         (x) => !Store.has(...refFor(x.key, x.it, x.watchlistEntry)),
@@ -110,8 +133,19 @@
   function roll() {
     const c = candidates();
     if (!c.length) {
-      el.body.innerHTML =
-        '<p class="rnd-empty">Nothing left to pick - everything is marked watched.</p>';
+      const narrowed = state.length !== "any" || state.genre;
+      el.body.innerHTML = `
+        <div class="rnd-empty">
+          <p>${narrowed ? "Nothing fits those filters." : "Nothing left to pick. Everything here is watched."}</p>
+          ${narrowed ? '<button class="btn" id="rndClear">Clear filters</button>' : ""}
+        </div>`;
+      const clear = document.getElementById("rndClear");
+      if (clear)
+        clear.addEventListener("click", () => {
+          state.length = "any";
+          state.genre = "";
+          roll();
+        });
       return;
     }
     const pick = c[Math.floor(Math.random() * c.length)];
@@ -121,10 +155,21 @@
   }
 
   const esc = (s) =>
-    String(s).replace(
+    String(s == null ? "" : s).replace(
       /[&<>"]/g,
       (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[ch],
     );
+
+  let genreList = null;
+  function genres() {
+    if (genreList) return genreList;
+    const n = {};
+    pool().forEach((x) => genresOf(x).forEach((g) => (n[g] = (n[g] || 0) + 1)));
+    genreList = Object.keys(n)
+      .filter((g) => n[g] >= 5)
+      .sort((a, b) => n[b] - n[a]);
+    return genreList;
+  }
 
   const initials = (t) =>
     t
@@ -155,9 +200,11 @@
         ? file
         : cat.imgDir + file;
     const watched = Store.has(...refFor(key, it, watchlistEntry));
+    const mins = minsOf({ it, watchlistEntry });
+    const year = String(it.release || "").slice(0, 4);
+    const about = [/^\d{4}$/.test(year) ? year : "", it.eps ? `${it.eps} episodes` : mins ? fmtRuntime(mins) : "", genresOf({ it, watchlistEntry }).slice(0, 2).join(", ")];
 
     el.modal.style.setProperty("--rc", rel.color);
-    el.modal.style.setProperty("--ua", uni.accent);
 
     el.body.innerHTML = `
       <div class="rnd-card">
@@ -168,40 +215,54 @@
         <div class="rnd-info">
           <a class="rnd-uni" href="${uni.href}">${esc(uni.name)}</a>
           <h2>${esc(it.title)}</h2>
-          ${it.sub ? `<p class="rnd-sub">${esc(it.sub)}</p>` : ""}
-          <div class="rnd-badges">
-            <span class="badge rel">${rel.label}</span>
-            <span class="badge" style="--bc:${type.color}">${type.short}</span>
-            <span class="badge plain">${it.eps ? it.eps + " ep · " : ""}${fmtRuntime(it.mins)}</span>
-            <span class="badge plain">${it.release.slice(0, 4)}</span>
-            ${watched ? '<span class="badge plain">Already watched</span>' : ""}
-          </div>
+          <p class="rnd-sub">${about.filter(Boolean).map(esc).join(" · ")}${watched ? " · already watched" : ""}</p>
           ${it.note ? `<p class="rnd-note">${esc(it.note)}</p>` : ""}
         </div>
       </div>
       <div class="rnd-actions">
         <button class="btn btn-accent" id="rndAgain">Pick another</button>
         <button class="btn" id="rndWatched">${watched ? "Mark unwatched" : "Mark as watched"}</button>
-        <a class="btn" href="${uni.href}">Open ${esc(uni.name)}</a>
+        ${it.film || (watchlistEntry && watchlistEntry.film) ? `<a class="btn btn-ghost" href="pages/movies/view.html?film=${esc(it.film || watchlistEntry.film)}">Details</a>` : ""}
+      </div>
+      <div class="rnd-filters">
+        <label class="pick"><span>Time</span>
+          <select id="rndLength">${Object.entries(LENGTHS)
+            .map(([k, l]) => `<option value="${k}"${state.length === k ? " selected" : ""}>${l.label}</option>`)
+            .join("")}</select></label>
+        <label class="pick"><span>Genre</span>
+          <select id="rndGenre"><option value="">Any</option>${genres()
+            .map((g) => `<option${state.genre === g ? " selected" : ""}>${esc(g)}</option>`)
+            .join("")}</select></label>
+        <label class="pick"><span>From</span>
+          <select id="rndSource">
+            <option value="all"${state.source === "all" ? " selected" : ""}>Everything</option>
+            <option value="${WATCHLIST}"${state.source === WATCHLIST ? " selected" : ""}>My List</option>
+            ${ALL.filter((u) => ["list", "movie", "artist"].includes(u.kind || "movie") && CATS[u.id])
+              .map(
+                (u) =>
+                  `<option value="${u.id}"${state.source === u.id ? " selected" : ""}>${esc(u.name)}</option>`,
+              )
+              .join("")}
+          </select></label>
         <label class="rnd-toggle">
           <input type="checkbox" id="rndUnwatched" ${state.onlyUnwatched ? "checked" : ""} />
           Unwatched only
         </label>
-      </div>
-      <div class="rnd-source">
-        <label for="rndSource">Draw from</label>
-        <select id="rndSource">
-          <option value="all"${state.source === "all" ? " selected" : ""}>All lists + My List</option>
-          <option value="${WATCHLIST}"${state.source === WATCHLIST ? " selected" : ""}>My List</option>
-          ${ALL.filter((u) => u.kind === "list" && CATS[u.id])
-            .map(
-              (u) =>
-                `<option value="${u.id}"${state.source === u.id ? " selected" : ""}>${esc(u.name)}</option>`,
-            )
-            .join("")}
-        </select>
       </div>`;
 
+    [["rndLength", "length"], ["rndGenre", "genre"]].forEach(([id, k]) =>
+      document.getElementById(id).addEventListener("change", (e) => {
+        state[k] = e.target.value;
+        state.history = [];
+        roll();
+      }),
+    );
+    if (Motion.on())
+      Motion.gsap.fromTo(
+        el.body.querySelectorAll(".rnd-poster, .rnd-info"),
+        { opacity: 0, x: 14 },
+        { opacity: 1, x: 0, duration: 0.32, stagger: 0.05, clearProps: "opacity,transform" },
+      );
     document.getElementById("rndAgain").addEventListener("click", roll);
     document.getElementById("rndWatched").addEventListener("click", () => {
       Store.toggle(...refFor(key, it, watchlistEntry));

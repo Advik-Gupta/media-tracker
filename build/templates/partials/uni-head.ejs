@@ -1,0 +1,16 @@
+<%
+  /* A list's page title just repeats its name; a franchise has a line of its own. */
+  const isMine = !!locals.mine;
+  const phrase = !isMine && !/list$/.test(u.kind || "") && u.page.h1a && !/^Every season/.test(u.page.h1a)
+    ? `${u.page.h1a} ${u.page.h1b}`.replace(/\s+/g, " ").trim() : "";
+  const kicker = u.page.eyebrow && u.page.eyebrow !== u.name ? u.page.eyebrow : "";
+%><section class="hero uni-head wrap">
+        <div class="uni-head-cover reveal" id="uniCover"<% if (isMine || !u.cover) { %> hidden<% } %>><% if (!isMine && u.cover) { %><img src="<%= u.cover %>" alt="" decoding="async" onerror="this.parentNode.hidden=true" /><% } %></div>
+        <div class="uni-head-text">
+          <p class="eyebrow reveal" id="uniEyebrow"<% if (!kicker && !isMine) { %> hidden<% } %>><%= kicker %></p>
+          <h1 class="reveal" id="uniName"><%= u.name %></h1>
+          <p class="uni-phrase reveal" id="uniPhrase"<% if (!phrase) { %> hidden<% } %>><%= phrase %></p>
+          <p class="lede reveal" id="uniLede"><%= u.page.lede %></p>
+          <p class="countdown reveal" id="countdown" hidden></p>
+        </div>
+      </section>

@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <base href="../../" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="color-scheme" content="dark light" />
     <style>@view-transition { navigation: auto; }</style>
     <meta name="theme-color" content="#121110" />
@@ -31,21 +31,21 @@
     </script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Fjalla+One&family=Inter:wght@400;450;500;600;650;700&family=Agdasima:wght@400;700&family=Shippori+Mincho:wght@500;700&display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400..700&family=Shippori+Mincho:wght@500;700&display=swap" rel="stylesheet" />
     <link rel="manifest" href="manifest.json" />
     <link rel="apple-touch-icon" href="assets/img/pwa/apple-touch-icon.png" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="Media Vault" />
-    <link rel="stylesheet" href="assets/css/libraries.css?v=1723bbfb" />
+    <link rel="stylesheet" href="assets/css/libraries.css?v=1d31e761" />
 
     <title>Best Picture Winners - Media Vault</title>
     <meta name="description" content="Best Picture Winners - tracked with progress and four orderings." />
-    <link rel="stylesheet" href="assets/css/base.css?v=49bdc19b" />
+    <link rel="stylesheet" href="assets/css/base.css?v=b175ee6c" />
     <link rel="stylesheet" href="assets/css/universes.css?v=bf467d08" />
-    <link rel="stylesheet" href="assets/css/tracker.css?v=ae928430" />
-    <link rel="stylesheet" href="assets/css/manage.css?v=c62900f0" />
+    <link rel="stylesheet" href="assets/css/tracker.css?v=6852bd1b" />
+    <link rel="stylesheet" href="assets/css/manage.css?v=0050045d" />
     <link rel="icon" href="assets/img/brand/logo.svg" type="image/svg+xml" />
   </head>
   <body data-mode="movie" data-kind="list" data-universe="bestpic" class="u-bestpic">
@@ -70,17 +70,17 @@
         </div>
       </header>
 
-      <section class="hero wrap">
-        <p class="eyebrow reveal" id="uniEyebrow">And the Oscar goes to</p>
-        <h1 class="reveal" style="--d: 60ms">
-          <span id="uniH1a">Best Picture</span><br /><span class="hero-accent" id="uniH1b"
-            >winners</span
-          >
-        </h1>
-        <p class="lede reveal" style="--d: 130ms" id="uniLede">Every Academy Award winner for Best Picture from 1976 onward, in award order. The relevance tier reflects how each has held up since, not the award itself.</p>
-
-        <div class="countdown reveal" id="countdown" style="--d: 200ms"></div>
+      <section class="hero uni-head wrap">
+        <div class="uni-head-cover reveal" id="uniCover"><img src="https://m.media-amazon.com/images/M/MV5BNTBkMjg2MjYtYTZjOS00ODQ0LTg0MDEtM2FiNmJmOGU1NGEwXkEyXkFqcGdeQXVyMjUzOTY1NTc@._V1_.jpg" alt="" decoding="async" onerror="this.parentNode.hidden=true" /></div>
+        <div class="uni-head-text">
+          <p class="eyebrow reveal" id="uniEyebrow">And the Oscar goes to</p>
+          <h1 class="reveal" id="uniName">Best Picture Winners</h1>
+          <p class="uni-phrase reveal" id="uniPhrase" hidden></p>
+          <p class="lede reveal" id="uniLede">Every Academy Award winner for Best Picture from 1976 onward, in award order. The relevance tier reflects how each has held up since, not the award itself.</p>
+          <p class="countdown reveal" id="countdown" hidden></p>
+        </div>
       </section>
+
 
       <div class="controls" id="controls">
         <div class="progress-rail"><i id="progressRail"></i></div>
@@ -94,38 +94,23 @@
               <span class="ring-label" id="ringLabel">0%</span>
             </div>
             <div class="summary-figures">
-              <div class="figure">
-                <b id="figWatched">0</b><span>watched</span>
-              </div>
-              <div class="figure">
-                <b id="figShown">0</b><span>in view</span>
-              </div>
-              <div class="figure">
-                <b id="figLeft">0</b><span>remaining</span>
-              </div>
-              <div class="figure">
-                <b id="figTime">0h</b><span>left to watch</span>
-              </div>
+              <p class="sum-main"><b id="figWatched">0</b> of <span id="figTotal">0</span> watched</p>
+              <p class="sum-sub"><span id="figLeft">0</span> left · <span id="figTime">0h</span><span id="figShown" hidden></span></p>
             </div>
             <span class="topbar-spacer"></span>
             <div class="ctrl-buttons">
               <div class="viewswitch" role="group" aria-label="View">
                 
-                <button data-view="grid">Grid</button>
-                <button data-view="rows">List</button>
+                <button data-view="grid" title="Grid"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="6.5" height="6.5" rx="1"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1"/></svg><span>Grid</span></button>
+                <button data-view="rows" title="List"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg><span>List</span></button>
                 
               </div>
-              <input
-                class="search"
-                id="search"
-                type="search"
-                placeholder="Search titles…"
-                aria-label="Search titles"
-              />
-              <button class="btn" id="filterToggle" aria-expanded="false">
-                Filters <span class="chev">▾</span>
+              <label class="search-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
+                <input class="search" id="search" type="search" placeholder="Search titles" aria-label="Search titles" /></label>
+              <button class="btn with-icon" id="filterToggle" aria-expanded="false" aria-controls="drawer" aria-label="Sort and filter">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M7 12h10M10 17h4"/></svg><span>Filters</span><i class="filter-n" id="filterN" hidden></i>
               </button>
-              <button class="btn" id="uniEdit" hidden title="Add, remove or move titles">Edit</button>
+              <button class="btn with-icon" id="uniEdit" hidden title="Add, remove or move titles" aria-label="Edit titles"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13 7l4 4"/></svg><span>Edit</span></button>
             </div>
           </div>
 
@@ -146,25 +131,29 @@
                   Tier
                 </button>
                 <button class="chip" data-sort="rating">
-                  Rating
+                  IMDb rating
+                </button>
+                <button class="chip" data-sort="mine">
+                  Your rating
                 </button>
                 <button
                   class="chip icon"
                   id="reverseBtn"
                   title="Reverse the current order"
+                  aria-label="Reverse the current order"
                 >
-                  ⇅
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4v16M4 8l4-4 4 4M16 20V4M12 16l4 4 4-4"/></svg>
                 </button>
               </div>
             </div>
 
             <div class="filter-group">
-              <span class="filter-label">Relevance</span>
+              <span class="filter-label">Importance</span>
               <div class="chips" id="relChips"></div>
             </div>
 
             <div class="filter-group">
-              <span class="filter-label">Media type</span>
+              <span class="filter-label">Type</span>
               <div class="chips" id="typeChips"></div>
             </div>
 
@@ -227,27 +216,30 @@
 
     <div class="sheet-backdrop" id="sheetBackdrop" hidden></div>
     <aside class="sheet" id="sheet" hidden aria-label="Title details">
-      <button class="sheet-close" id="sheetClose" aria-label="Close">✕</button>
+      <button class="sheet-close" id="sheetClose" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
       <div id="sheetBody"></div>
     </aside>
 
+    <script src="assets/js/vendor/gsap.min.js?v=93bb9d97"></script>
+    <script src="assets/js/motion.js?v=7afa1f45"></script>
     <script src="assets/js/config.js?v=d5b16589"></script>
-    <script src="assets/js/store.js?v=eff81f32"></script>
+    <script src="assets/js/store.js?v=3430014e"></script>
     <script src="assets/js/cloud.js?v=86fc6f90"></script>
     <script src="assets/js/data/merges.js?v=cecf1ad9"></script>
-    <script src="assets/js/lightbox.js?v=d5f48017"></script>
+    <script src="assets/js/lightbox.js?v=470f7c13"></script>
     <script src="assets/js/data/_films.js?v=c39e0f8a"></script>
     <script src="assets/js/data/series/_counts.js?v=82fe4d27"></script>
     <script src="assets/js/data/universes.js?v=66e64e19"></script>
-    <script src="assets/js/uservault.js?v=d7fb5efb"></script>
-    <script src="assets/js/modes.js?v=d5a9e85d"></script>
+    <script src="assets/js/uservault.js?v=d1d4561f"></script>
+    <script src="assets/js/modes.js?v=7c95b4f2"></script>
     <script src="assets/js/data/bestpic.js?v=4bd22ced"></script>
     <script src="assets/js/data/countries.js?v=bd736471"></script>
     <script src="assets/js/ratingraph.js?v=5378304f"></script>
-    <script src="assets/js/myuniverses.js?v=ce962e13"></script>
+    <script src="assets/js/myuniverses.js?v=162bbba2"></script>
     <script src="assets/js/titlesearch.js?v=811e8581"></script>
-    <script src="assets/js/tracker.js?v=d0e052a1"></script>
-    <script src="assets/js/uniedit.js?v=8b7e822a"></script>
+    <script src="assets/js/journal.js?v=8e507816"></script>
+    <script src="assets/js/tracker.js?v=3bac469f"></script>
+    <script src="assets/js/uniedit.js?v=765b48cd"></script>
     <script src="assets/js/account.js?v=8a75cf76"></script>
   </body>
 </html>

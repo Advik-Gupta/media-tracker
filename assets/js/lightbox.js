@@ -24,7 +24,7 @@
     figure.setAttribute("aria-modal", "true");
     figure.setAttribute("aria-label", "Poster");
     figure.innerHTML = `
-      <button class="lb-close" aria-label="Close">✕</button>
+      <button class="lb-close" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
       <button class="lb-nav lb-prev" aria-label="Previous poster">‹</button>
       <button class="lb-nav lb-next" aria-label="Next poster">›</button>
       <div class="lb-frame"><img alt="" /></div>

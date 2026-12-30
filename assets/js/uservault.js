@@ -343,6 +343,39 @@ const UserVault = (() => {
       return { total, done, parts, complete: parts.every((p) => !p.unknown) };
     },
 
+    /* First aired, unwatched, non-filler episode on a page, in page order. */
+    nextEpisode(hostId) {
+      const host = this.entry(hostId);
+      if (!host || typeof Store === "undefined") return null;
+      const gone = new Set(this.page(hostId).hidden);
+      const progress = Store.exportAll();
+      const now = Date.now();
+      let last = 0;
+      let next = null;
+      for (const m of this.members(hostId)) {
+        const uni = uniOf(m.id);
+        const d = this.data(uni);
+        const show = d && d.shows && d.shows[0];
+        if (!show) continue;
+        const bucket = progress[uni] || {};
+        const filler = host.kind === "anime" ? progress[`__filler_${uni}`] || {} : {};
+        for (const se of show.seasons || []) {
+          if (gone.has(`s:${show.id}:${se.n}`)) continue;
+          for (const ep of se.episodes) {
+            const key = `e${show.id}-${se.n}x${ep.n}`;
+            if (bucket[key]) {
+              last = Math.max(last, Store.seenAt(uni, key));
+              continue;
+            }
+            if (next || filler[key]) continue;
+            if (!(ep.d ? new Date(ep.d).getTime() <= now : ep.r != null)) continue;
+            next = { uni, key, season: se.n, ep: ep.n, title: ep.t, mins: ep.m, rating: ep.r, still: ep.s, show: show.title };
+          }
+        }
+      }
+      return next && { ...next, last };
+    },
+
     hostOf(tmdbId) {
       const e = this.entry(tmdbId);
       return e && e.mergedInto != null && this.entry(e.mergedInto)

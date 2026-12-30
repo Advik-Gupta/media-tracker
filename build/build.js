@@ -624,8 +624,8 @@ function entriesFor(vaultUniverses) {
 }
 
 for (const [mode, tpl, sectionTitle] of [
-  ["show", showsTpl, "Show universes"],
-  ["anime", animeTpl, "Anime universes"],
+  ["show", showsTpl, "Your shows"],
+  ["anime", animeTpl, "Your anime"],
 ]) {
   const vaultUniverses = universes.filter((u) => vaultOf(u) === VAULTS[mode]);
   writeHtml(

@@ -661,7 +661,7 @@
           <h3>Edit this page</h3>
           <p>Arrange seasons and films, add a movie, or merge another ${NOUN} in.</p>
         </div>
-        <button class="filler-close" aria-label="Close">✕</button>
+        <button class="filler-close" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
       </header>
       <div class="pe-tabs" role="tablist">
         ${TABS.map(([id, label]) => `<button class="btn btn-ghost sm" role="tab" data-tab="${id}">${label}</button>`).join("")}

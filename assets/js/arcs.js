@@ -518,7 +518,7 @@ const Arcs = (() => {
             <h2>Arcs</h2>
             <p class="arcs-sub">Story runs by absolute episode number. They show as faint lines in the episode list.</p>
           </div>
-          <button class="filler-close" aria-label="Close">✕</button>
+          <button class="filler-close" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
         </header>
         <div class="arcs-modal-body"></div>`;
 

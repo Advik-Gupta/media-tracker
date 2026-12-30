@@ -66,7 +66,7 @@
   function posterHTML(it, cls) {
     const src = posterSrc(it);
     const fallback = `<span class="ph-init">${initials(it.title)}</span>`;
-    const stamp = '<span class="stamp">Seen</span>';
+    const stamp = STAMP;
     if (!src) return `<div class="${cls} ph">${fallback}${stamp}</div>`;
     return `<div class="${cls}">${fallback}<img src="${src}" alt="Poster for ${esc(it.title)}"
       loading="lazy" decoding="async"
@@ -99,6 +99,21 @@
     query: "",
   };
 
+  /* How you like this universe sorted is remembered with your other prefs. */
+  const SORT_KEY = "mediavault.sort";
+  const readSorts = () => {
+    try {
+      return JSON.parse(localStorage.getItem(SORT_KEY) || "{}") || {};
+    } catch {
+      return {};
+    }
+  };
+  if (document.querySelector(`#sortChips [data-sort="${readSorts()[UNIVERSE]}"]`))
+    state.sort = readSorts()[UNIVERSE];
+  document
+    .querySelectorAll("#sortChips .chip[data-sort]")
+    .forEach((c) => c.classList.toggle("active", c.dataset.sort === state.sort));
+
   const el = {
     list: document.getElementById("list"),
     empty: document.getElementById("empty"),
@@ -116,6 +131,7 @@
     chrono: (a, b) => a.chrono - b.chrono || a.w - b.w,
     relevance: (a, b) => relOf(a).rank - relOf(b).rank || a.w - b.w,
     rating: (a, b) => (ratingOf(b) ?? -1) - (ratingOf(a) ?? -1) || a.w - b.w,
+    mine: (a, b) => Journal.stars(refOf(b)) - Journal.stars(refOf(a)) || a.w - b.w,
   };
 
   const ratingOf = (it) =>
@@ -164,8 +180,15 @@
       return {
         key: `r${band}`,
         title: `${band}.0 and up`,
-        sub: band >= 8 ? "The good stuff" : "",
+        sub: "",
       };
+    },
+
+    mine: (it) => {
+      const n = Journal.stars(refOf(it));
+      return n
+        ? { key: `m${n}`, title: Journal.WORDS[n], sub: `${n} of 5` }
+        : { key: "m0", title: "Not rated by you", sub: "" };
     },
   };
 
@@ -208,8 +231,11 @@
     });
   }
 
+  /* Only the anime library stamps what you have seen; elsewhere the filled
+     tick says it. */
+  const STAMP = document.body.dataset.mode === "anime" ? '<span class="stamp">Seen</span>' : "";
   const CHECK_SVG =
-    '<svg viewBox="0 0 14 14"><path d="M2 7.5 5.5 11 12 3.5"/></svg>';
+    '<svg viewBox="0 0 14 14" aria-hidden="true"><path d="M2 7.5 5.5 11 12 3.5"/></svg>';
 
   function indexLabel(it) {
     return {
@@ -217,7 +243,7 @@
       release: it.release.slice(0, 4),
       chrono: it.cLabel,
       relevance: it.w > 200 ? `X${it.w - 200}` : it.w,
-    }[state.sort];
+    }[state.sort] ?? it.w;
   }
 
   const typeOf = (it) =>
@@ -234,6 +260,15 @@
       blurb: "",
     };
 
+  const metaLine = (it, type) =>
+    [
+      it.release ? it.release.slice(0, 4) : "",
+      it.eps ? `${it.eps} episodes` : it.mins ? fmtRuntime(it.mins) : "",
+      type.label === "Film" ? "" : esc(type.label),
+    ]
+      .filter(Boolean)
+      .join(" · ");
+
   function timelineItem(it, i) {
     const watched = isWatched(it);
     const type = typeOf(it);
@@ -243,6 +278,7 @@
     wrap.className = `tl-item${i % 2 ? " right" : ""}${watched ? " done" : ""}`;
     wrap.style.setProperty("--rc", rel.color);
     wrap.dataset.id = it.film || it.id;
+    wrap.dataset.flip = it.id;
 
     wrap.innerHTML = `
       <span class="tl-node"></span>
@@ -255,7 +291,8 @@
           <div class="tl-badges">
             <span class="badge rel">${rel.label}</span>
             ${it.upcoming ? '<span class="badge up">Upcoming</span>' : ""}
-            <span class="tl-meta-text">${type.short} · ${it.eps ? it.eps + " ep · " : ""}${fmtRuntime(it.mins)} · ${it.release.slice(0, 4)}</span>
+            <span class="tl-meta-text">${metaLine(it, type)}</span>
+            ${Journal.mark(refOf(it))}
           </div>
           ${it.note ? `<p class="tl-note">${esc(it.note)}</p>` : ""}
         </div>
@@ -313,14 +350,11 @@
     return { done, total, pct: total ? Math.min(100, (done / total) * 100) : 0, href: hit.uni };
   }
 
-  function detailLink(it) {
-    if (!it.film) return "";
-    const isSeries = it.type === "show" || it.type === "season" || tmdbOf(it);
-    if (isSeries) return "";
-    return `<a class="pcard-info" href="pages/movies/view.html?film=${esc(it.film)}"
-               title="Details for ${esc(it.title)}" aria-label="Details for ${esc(it.title)}"
-               onclick="event.stopPropagation()">i</a>`;
-  }
+  /* Films with a registry entry have a full page; series open their guide. */
+  const detailHref = (it) =>
+    it.film && !(it.type === "show" || it.type === "season" || tmdbOf(it))
+      ? `pages/movies/view.html?film=${encodeURIComponent(it.film)}`
+      : "";
 
   function gridItem(it) {
     const watched = isWatched(it);
@@ -330,6 +364,7 @@
     card.className = `pcard${watched ? " done" : ""}`;
     card.style.setProperty("--rc", rel.color);
     card.dataset.id = it.film || it.id;
+    card.dataset.flip = it.id;
     card.tabIndex = 0;
     card.setAttribute("role", "button");
     card.setAttribute("aria-label", `${esc(it.title)} - open details`);
@@ -344,7 +379,6 @@
 
     card.innerHTML = `
       ${posterHTML(it, "pcard-poster")}
-      ${detailLink(it)}
       ${
         partial
           ? `<span class="pcard-part" style="--pct:${tracked.pct}%"
@@ -357,6 +391,7 @@
         <p class="pcard-meta"${partial ? ` data-part="${Math.round(tracked.pct)}%"` : ""}>
           <span>${it.release ? it.release.slice(0, 4) : ""}</span>
           ${it.score ? `<b>${it.score.toFixed(1)}</b>` : ""}
+          ${Journal.mark(refOf(it))}
         </p>
       </div>`;
 
@@ -375,6 +410,7 @@
     row.className = `row${watched ? " done" : ""}`;
     row.style.setProperty("--rc", rel.color);
     row.dataset.id = it.film || it.id;
+    row.dataset.flip = it.id;
 
     row.innerHTML = `
       <button class="tl-check" aria-label="${watched ? "Mark unwatched" : "Mark watched"}">${CHECK_SVG}</button>
@@ -385,8 +421,8 @@
       </div>
       <div class="r-meta">
         <span class="badge rel">${rel.label}</span>
-        <span>${type.short} · ${it.eps ? it.eps + " ep · " : ""}${fmtRuntime(it.mins)}</span>
-        ${detailLink(it)}
+        ${Journal.mark(refOf(it))}
+        <span>${metaLine(it, type)}</span>
         <span class="r-index">${indexLabel(it)}</span>
       </div>`;
 
@@ -410,8 +446,21 @@
   }
 
   let revealObserver;
+  let painted = false;
 
+  /* Sorting, filtering and editing slide titles to their new places. */
   function render() {
+    if (!painted) {
+      draw();
+      painted = true;
+      if (state.view !== "timeline")
+        Motion.enter([...el.list.children].filter((n) => Motion.inView(n, 0)));
+      return;
+    }
+    Motion.flip(el.list, draw);
+  }
+
+  function draw() {
     const items = visible().slice().sort(SORTERS[state.sort]);
     if (state.reversed) items.reverse();
 
@@ -448,8 +497,7 @@
         head.className = "tl-era";
         head.innerHTML = `<div class="tl-era-inner">
             <h2>${esc(g.title)}</h2>
-            <span class="gsub">${esc(g.sub)}</span>
-            <span class="gcount">${done} / ${inGroup.length} watched</span>
+            <p class="gsub">${g.sub ? `<span>${esc(g.sub)}</span>` : ""}<span class="gcount">${done} of ${inGroup.length}</span></p>
           </div>`;
         frag.appendChild(head);
         itemIndex = 0;
@@ -488,7 +536,7 @@
           }
         });
       },
-      { rootMargin: "0px 0px -6% 0px", threshold: 0.05 },
+      { rootMargin: "0px 0px 6% 0px", threshold: 0 },
     );
     items.forEach((n) => revealObserver.observe(n));
   }
@@ -524,11 +572,12 @@
       if (!other || !sameWork(other, it)) return;
       node.classList.toggle("done", nowWatched);
       const btn = node.querySelector(".tl-check");
-      if (btn)
-        btn.setAttribute(
-          "aria-label",
-          nowWatched ? "Mark unwatched" : "Mark watched",
-        );
+      if (!btn) return;
+      btn.setAttribute(
+        "aria-label",
+        nowWatched ? "Mark unwatched" : "Mark watched",
+      );
+      Motion.tick(btn, nowWatched);
     });
 
     if (state.status === "unwatched" || state.status === "watched") {
@@ -551,7 +600,7 @@
 
     document.querySelectorAll(".tl-era .gcount").forEach((node, i) => {
       const inGroup = items.filter((x) => grouper(x).key === seen[i]);
-      node.textContent = `${inGroup.filter(isWatched).length} / ${inGroup.length} watched`;
+      node.textContent = `${inGroup.filter(isWatched).length} of ${inGroup.length}`;
     });
   }
 
@@ -563,13 +612,25 @@
     const remaining = canonical.filter((it) => !isWatched(it));
     const minsLeft = remaining.reduce((s, it) => s + (it.mins || 0), 0);
 
-    document.getElementById("figWatched").textContent = done;
-    document.getElementById("figShown").textContent = shown.length;
+    Motion.count(document.getElementById("figWatched"), done);
+    document.getElementById("figTotal").textContent = canonical.length;
     document.getElementById("figLeft").textContent = remaining.length;
+    const inView = document.getElementById("figShown");
+    inView.hidden = shown.length === DATA.length;
+    inView.textContent = ` · ${shown.length} shown`;
     document.getElementById("figTime").textContent =
       minsLeft >= 1440
-        ? `${(minsLeft / 1440).toFixed(1)}d`
+        ? `${(minsLeft / 1440).toFixed(1)} days`
         : `${Math.round(minsLeft / 60)}h`;
+
+    const active =
+      state.rel.size + state.type.size + state.phase.size + state.genre.size +
+      (state.minRating ? 1 : 0) + (state.status ? 1 : 0);
+    const badge = document.getElementById("filterN");
+    if (badge) {
+      badge.hidden = !active;
+      badge.textContent = active;
+    }
 
     document.getElementById("progressRail").style.width = pct + "%";
     document.getElementById("ringLabel").textContent = Math.round(pct) + "%";
@@ -619,7 +680,7 @@
     el.sheet.style.setProperty("--rc", rel.color);
     el.sheetBody.innerHTML = `
       <div class="sheet-hero${src ? "" : " ph"}">
-        ${src ? `<img src="${src}" alt="" onerror="this.parentNode.classList.add('ph');this.remove();">` : ""}
+        ${src ? `<img class="sheet-back" src="${src}" alt=""><img class="sheet-art" src="${src}" alt="" onerror="this.parentNode.classList.add('ph');this.remove();">` : ""}
       </div>
       <div class="sheet-inner">
         <div class="sheet-tags">
@@ -630,6 +691,15 @@
         </div>
         <h2>${esc(it.title)}</h2>
         ${it.sub ? `<p class="sheet-sub">${esc(it.sub)}</p>` : ""}
+
+        <div class="sheet-actions">
+          <button class="btn ${watched ? "" : "btn-accent"}" id="sheetToggle">
+            ${watched ? "Mark as unwatched" : "Mark as watched"}
+          </button>
+          ${detailHref(it) ? `<a class="btn" href="${detailHref(it)}">Cast and details</a>` : ""}
+        </div>
+
+        ${Journal.block(refOf(it))}
 
         ${
           CAT.custom
@@ -650,8 +720,11 @@
 
         ${it.note ? `<p class="sheet-note">${esc(it.note)}</p>` : ""}
 
-        <div class="sheet-poster">
-          <label for="posterUrl">Poster image URL</label>
+        ${sheetSeriesBlock(it)}
+
+        <details class="sheet-poster">
+          <summary>Change the poster</summary>
+          <label for="posterUrl">Image URL</label>
           <input id="posterUrl" type="url" spellcheck="false"
                  placeholder="https://…"
                  value="${esc(posterSrc(it) || "")}" />
@@ -662,30 +735,19 @@
               Store.posterOf(posterKey(it)) ? "Your own image" : ""
             }</span>
           </div>
-        </div>
-
-        ${sheetSeriesBlock(it)}
-
-        <div class="sheet-actions">
-          <button class="btn ${watched ? "" : "btn-accent"}" id="sheetToggle">
-            ${watched ? "Mark as unwatched" : "Mark as watched"}
-          </button>
-        </div>
+        </details>
       </div>`;
 
-    const copyBtn = el.sheetBody.querySelector("#sheetCopy");
-    if (copyBtn) {
-      copyBtn.addEventListener("click", async () => {
-        const text = el.sheetBody.querySelector("#sheetCmd").textContent.trim();
-        try {
-          await navigator.clipboard.writeText(`${text} && npm run build`);
-          copyBtn.textContent = "Copied";
-        } catch (e) {
-          copyBtn.textContent = "Select it above";
-        }
-        setTimeout(() => { copyBtn.textContent = "Copy command"; }, 1800);
+    Journal.bind(el.sheetBody, refOf(it), () => {
+      const mark = Journal.mark(refOf(it));
+      el.list.querySelectorAll("[data-id]").forEach((node) => {
+        if (node.dataset.id !== (it.film || it.id)) return;
+        const old = node.querySelector(".my-stars");
+        if (old) old.remove();
+        const at = node.querySelector(".tl-badges, .pcard-meta, .r-meta");
+        if (at && mark) at.insertAdjacentHTML("beforeend", mark);
       });
-    }
+    });
 
     el.sheetBody.querySelector("#sheetToggle").addEventListener("click", () => {
       toggle(it);
@@ -723,15 +785,23 @@
         close: closeSheet,
       });
 
+    if (el.sheet.hidden) {
+      opener = document.activeElement;
+      el.sheet.scrollTop = 0;
+    }
     el.sheetBackdrop.hidden = false;
     el.sheet.hidden = false;
+    document.getElementById("sheetClose").focus({ preventScroll: true });
     requestAnimationFrame(() => {
       el.sheetBackdrop.classList.add("show");
       el.sheet.classList.add("show");
     });
   }
 
+  let opener = null;
   function closeSheet() {
+    if (el.sheet.hidden) return;
+    if (opener && opener.isConnected) opener.focus({ preventScroll: true });
     el.sheet.classList.remove("show");
     el.sheetBackdrop.classList.remove("show");
     setTimeout(() => {
@@ -757,12 +827,12 @@
 
   function buildChips(container, entries, bucket) {
     container.innerHTML = "";
-    entries.forEach(({ value, label, color, count }) => {
+    entries.forEach(({ value, label, count }) => {
       if (!count) return;
       const b = document.createElement("button");
       b.className = "chip";
       b.dataset.value = value;
-      b.innerHTML = `${color ? `<span class="dot" style="--cc:${color}"></span>` : ""}${label}<span class="n">${count}</span>`;
+      b.innerHTML = `${label}<span class="n">${count}</span>`;
       b.addEventListener("click", () => {
         if (state[bucket].has(value)) state[bucket].delete(value);
         else state[bucket].add(value);
@@ -780,7 +850,6 @@
       Object.keys(REL_META).map((k) => ({
         value: k,
         label: REL_META[k].label,
-        color: REL_META[k].color,
         count: relCounts[k] || 0,
       })),
       "rel",
@@ -792,7 +861,6 @@
       Object.keys(TYPE_META).map((k) => ({
         value: k,
         label: TYPE_META[k].label,
-        color: TYPE_META[k].color,
         count: typeCounts[k] || 0,
       })),
       "type",
@@ -866,7 +934,7 @@
 
   el.filterToggle.addEventListener("click", () => {
     const open = el.drawer.hidden;
-    el.drawer.hidden = !open;
+    Motion.drawer(el.drawer, open);
     el.filterToggle.setAttribute("aria-expanded", String(open));
   });
 
@@ -874,6 +942,11 @@
     const chip = e.target.closest(".chip[data-sort]");
     if (!chip) return;
     state.sort = chip.dataset.sort;
+    const sorts = readSorts();
+    if (state.sort === "watch") delete sorts[UNIVERSE];
+    else sorts[UNIVERSE] = state.sort;
+    localStorage.setItem(SORT_KEY, JSON.stringify(sorts));
+    Store.touch();
     document
       .querySelectorAll("#sortChips .chip[data-sort]")
       .forEach((c) => c.classList.toggle("active", c === chip));
@@ -956,17 +1029,12 @@
   });
 
   document.getElementById("jumpNext").addEventListener("click", () => {
-    const next = el.list.querySelector(".tl-item:not(.done), .row:not(.done)");
+    const next = el.list.querySelector(".tl-item:not(.done), .row:not(.done), .pcard:not(.done)");
     if (!next) return toast("Everything in view is watched");
     next.scrollIntoView({ behavior: "smooth", block: "center" });
     const card = next.querySelector(".tl-card") || next;
-    card.animate(
-      [
-        { boxShadow: "0 0 0 0 var(--rc)" },
-        { boxShadow: "0 0 0 6px transparent" },
-      ],
-      { duration: 1200, easing: "ease-out" },
-    );
+    card.classList.add("spot");
+    setTimeout(() => card.classList.remove("spot"), 1600);
   });
 
   function initCountdown() {
@@ -980,27 +1048,9 @@
       return;
     }
 
-    const target = new Date(upcoming.release + "T00:00:00");
-
-    function tick() {
-      const diff = target - new Date();
-      if (diff <= 0) {
-        box.innerHTML = `<div class="cd-box target"><b>${esc(upcoming.title)} is out</b></div>`;
-        return;
-      }
-      const d = Math.floor(diff / 86400000);
-      const h = Math.floor((diff / 3600000) % 24);
-      const m = Math.floor((diff / 60000) % 60);
-      const s = Math.floor((diff / 1000) % 60);
-      box.innerHTML = `
-        <div class="cd-box"><b>${d}</b><span>days</span></div>
-        <div class="cd-box"><b>${String(h).padStart(2, "0")}</b><span>hours</span></div>
-        <div class="cd-box"><b>${String(m).padStart(2, "0")}</b><span>minutes</span></div>
-        <div class="cd-box"><b>${String(s).padStart(2, "0")}</b><span>seconds</span></div>
-        <div class="cd-box target"><b>until ${esc(upcoming.title)}</b><span>${fmtDate(upcoming.release)}</span></div>`;
-    }
-    tick();
-    setInterval(tick, 1000);
+    const days = Math.ceil((new Date(`${upcoming.release}T00:00:00`) - new Date()) / 86400000);
+    box.innerHTML = `<b>${days} ${days === 1 ? "day" : "days"}</b> until ${esc(upcoming.title)}, ${fmtDate(upcoming.release)}`;
+    box.hidden = false;
   }
 
   initFilters();

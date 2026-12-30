@@ -6,7 +6,7 @@
       name: "Movies",
       tagline: "Films, lists & franchises",
       href: "index.html",
-      icon: "🎬",
+      list: "pages/watchlist.html",
       blurb: "Franchises, curated lists, countries and your own watchlist.",
     },
     {
@@ -14,11 +14,11 @@
       name: "Shows",
       tagline: "Television",
       href: "pages/shows.html",
-      icon: "📺",
+      list: "pages/shows/mylist.html",
       blurb:
         "Series tracked season by season, from Breaking Bad to Attack on Titan.",
     },
-    { id: 'anime', name: 'Anime', tagline: 'Animation', href: 'pages/anime.html', icon: '🌸',
+    { id: 'anime', name: 'Anime', tagline: 'Animation', href: 'pages/anime.html', list: 'pages/anime/mylist.html',
       blurb: 'Every series episode by episode, with ratings season by season.' },
   ];
 
@@ -26,6 +26,7 @@
     movie: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M7 4v16M17 4v16M3 9h4M3 15h4M17 9h4M17 15h4"/></svg>',
     show: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="13" rx="3"/><path d="M8 2l4 4 4-4"/></svg>',
     anime: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6-5.4-3-5.4 3 1.2-6L3.3 9.3l6.1-.7z"/></svg>',
+    list: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4h12v16l-6-4.2L6 20z"/></svg>',
     search: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>',
     sun: '<svg class="i-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>',
     moon: '<svg class="i-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 019.5 4a8 8 0 1010.5 10.5z"/></svg>',
@@ -61,11 +62,15 @@
     const bar = document.createElement("nav");
     bar.className = "tabbar";
     bar.setAttribute("aria-label", "Switch library");
-    bar.innerHTML = MODES.map(
-      (m) =>
-        `<a class="${m.id === current() ? "active" : ""}" href="${m.href}" data-mode="${m.id}">${ICONS[m.id]}<span>${m.name}</span></a>`,
-    ).join("");
-    bar.querySelectorAll("a").forEach((a) =>
+    const lib = MODES.find((m) => m.id === current()) || MODES[0];
+    const onList = location.pathname.endsWith(lib.list);
+    bar.innerHTML =
+      MODES.map(
+        (m) =>
+          `<a class="${m.id === current() && !onList ? "active" : ""}" href="${m.href}" data-mode="${m.id}">${ICONS[m.id]}<span>${m.name}</span></a>`,
+      ).join("") +
+      `<a class="${onList ? "active" : ""}" href="${lib.list}">${ICONS.list}<span>My List</span></a>`;
+    bar.querySelectorAll("a[data-mode]").forEach((a) =>
       a.addEventListener("click", () => remember(a.dataset.mode)),
     );
     document.body.appendChild(bar);
@@ -245,7 +250,21 @@
     { name: "Share a list", sub: "Send films with a code or link", href: "pages/sharelist.html" },
     { name: "Account", sub: "Sign in and sync", href: "pages/account.html" },
   ];
-  const KIND_LABEL = { movie: "Franchise", list: "List", artist: "Artist", show: "Show", anime: "Anime", showlist: "Show list", animelist: "Anime list" };
+  /* Things to do, not just places to go. Only offered where they work. */
+  const press = (sel) => () => {
+    const b = document.querySelector(sel);
+    if (b) b.click();
+  };
+  const ACTIONS = [
+    { name: "New universe", sub: "A franchise of your own, in watch order", sel: '[data-new-uni="movie"]' },
+    { name: "New list", sub: "Any set of titles", sel: '[data-new-uni="list"]' },
+    { name: "New artist", sub: "A director or actor's films", sel: '[data-new-uni="artist"]' },
+    { name: "Surprise me", sub: "Pick something to watch", sel: "[data-random-open]" },
+    { name: "Add a show", sub: "Search and start tracking", sel: "#addShow" },
+    { name: "Edit titles here", sub: "Add, move or remove", sel: "#uniEdit:not([hidden])" },
+    { name: "Switch light and dark", sub: "Theme", run: () => toggleTheme() },
+  ];
+  const KIND_LABEL = { movie: "Universe", list: "List", artist: "Artist", show: "Show", anime: "Anime", showlist: "Show list", animelist: "Anime list" };
   const KIND_FOLDER = { movie: "movies", list: "movies", artist: "movies", show: "shows", showlist: "shows", anime: "anime", animelist: "anime" };
 
   let paletteItems = null;
@@ -263,6 +282,10 @@
   async function gatherItems() {
     if (paletteItems) return paletteItems;
     const items = PAGES.map((p) => ({ ...p, group: "Go to" }));
+    ACTIONS.forEach((a) => {
+      if (a.sel && !document.querySelector(a.sel)) return;
+      items.push({ ...a, run: a.run || press(a.sel), group: "Do" });
+    });
     if (typeof UNIVERSES === "undefined") await loadScript("assets/js/data/universes.js");
     if (typeof UNIVERSES !== "undefined") {
       for (const u of UNIVERSES) {
@@ -277,11 +300,36 @@
         });
       }
     }
+    /* Your own universes, on pages that have not registered them. */
+    const have = new Set((typeof UNIVERSES !== "undefined" ? UNIVERSES : []).map((u) => u.id));
+    if (typeof Store !== "undefined" && Store.getData)
+      for (const u of Object.values(Store.getData("__myUniverses", {}) || {})) {
+        if (have.has(u.id)) continue;
+        items.push({
+          name: u.name,
+          sub: u.tagline || "Made by you",
+          href: `pages/movies/mine.html?id=${encodeURIComponent(u.id)}`,
+          tag: KIND_LABEL[u.kind] || "",
+          group: "Library",
+        });
+      }
+    if (typeof FILMS === "undefined") await loadScript("assets/js/data/_films.js");
+    if (typeof FILMS !== "undefined")
+      for (const [key, f] of Object.entries(FILMS)) {
+        if (!f.title || f.type === "tv") continue;
+        items.push({
+          name: f.title,
+          sub: String(f.release || "").slice(0, 4),
+          href: `pages/movies/view.html?film=${encodeURIComponent(key)}`,
+          poster: f.poster || "",
+          group: "Films",
+        });
+      }
     try {
       const mine = JSON.parse(localStorage.getItem("mediavault.myshows") || "[]");
       for (const s of Array.isArray(mine) ? mine : []) {
         if (!s || !s.id || !s.name) continue;
-        const anime = s.vault === "anime" || s.mode === "anime";
+        const anime = s.kind === "anime";
         items.push({
           name: s.name,
           sub: s.year ? String(s.year) : "",
@@ -317,7 +365,7 @@
     el.setAttribute("aria-label", "Search everything");
     el.innerHTML = `
       <label class="cmdk-input">${ICONS.search}
-        <input type="text" placeholder="Search franchises, lists, shows, pages…" autocomplete="off" spellcheck="false" />
+        <input type="text" placeholder="Search films, universes, shows, pages" autocomplete="off" spellcheck="false" />
         <kbd>esc</kbd>
       </label>
       <div class="cmdk-list" role="listbox"></div>`;
@@ -336,13 +384,23 @@
     const draw = () => {
       const q = input.value.trim().toLowerCase();
       const words = q.split(/\s+/).filter(Boolean);
-      shown = items
-        .filter((it) => {
-          const hay = `${it.name} ${it.sub} ${it.tag || ""}`.toLowerCase();
-          return words.every((w) => hay.includes(w));
-        })
-        .sort((a, b) => (q ? a.name.toLowerCase().indexOf(q) - b.name.toLowerCase().indexOf(q) || 0 : 0))
-        .slice(0, q ? 40 : 14);
+      const ORDER = ["Go to", "Do", "Library", "Your shows", "Films"];
+      const score = (it) => {
+        const n = it.name.toLowerCase();
+        return n === q ? 0 : n.startsWith(q) ? 1 : n.includes(` ${q}`) ? 2 : n.includes(q) ? 3 : 4;
+      };
+      const hits = items.filter((it) => {
+        if (!q) return it.group !== "Films" && it.group !== "Library";
+        const hay = `${it.name} ${it.sub} ${it.tag || ""}`.toLowerCase();
+        return words.every((w) => hay.includes(w));
+      });
+      const groups = ORDER.map((g) => {
+        const rows = hits.filter((it) => it.group === g);
+        if (q) rows.sort((a, b) => score(a) - score(b) || a.name.length - b.name.length);
+        return { rows: rows.slice(0, g === "Films" ? 12 : 8), best: rows.length ? score(rows[0]) : 9 };
+      }).filter((g) => g.rows.length);
+      if (q) groups.sort((a, b) => a.best - b.best);
+      shown = groups.flatMap((g) => g.rows);
       paletteSel = Math.min(paletteSel, Math.max(0, shown.length - 1));
       list.replaceChildren();
       if (!shown.length) {
@@ -363,7 +421,27 @@
         }
         const row = document.createElement("a");
         row.className = `cmdk-item${i === paletteSel ? " sel" : ""}`;
-        row.href = it.href;
+        if (it.run) {
+          row.href = "#";
+          row.addEventListener("click", (e) => {
+            e.preventDefault();
+            closePalette();
+            it.run();
+          });
+        } else row.href = it.href;
+        if (it.group === "Films") {
+          const th = document.createElement("i");
+          th.className = "cmdk-thumb";
+          if (it.poster) {
+            const im = new Image();
+            im.loading = "lazy";
+            im.alt = "";
+            im.src = it.poster;
+            im.onerror = () => im.remove();
+            th.append(im);
+          }
+          row.append(th);
+        }
         const main = document.createElement("span");
         const b = document.createElement("b");
         b.textContent = it.name;
@@ -404,7 +482,11 @@
         if (sel) sel.scrollIntoView({ block: "nearest" });
       } else if (e.key === "Enter" && shown[paletteSel]) {
         e.preventDefault();
-        location.href = shown[paletteSel].href;
+        const it = shown[paletteSel];
+        if (it.run) {
+          closePalette();
+          it.run();
+        } else location.href = it.href;
       } else if (e.key === "Escape") {
         closePalette();
       }

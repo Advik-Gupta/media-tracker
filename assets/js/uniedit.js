@@ -1,7 +1,7 @@
 /* ============================================================
    UNIVERSE EDITING UI
 
-   - [data-new-uni="movie|list"] buttons open "New universe / list".
+   - [data-new-uni="movie|list|artist"] buttons open the "New…" form.
    - #uniEdit on a universe page opens the editor: search to add,
      and every title with move / remove (and reorder for your own).
    - UniEdit.decorateSheet() adds Move / Remove to the detail sheet.
@@ -28,6 +28,7 @@ window.UniEdit = (() => {
   let modal = null;
   let backdrop = null;
   let onClose = null;
+  let returnTo = null;
 
   function openModal(title, html, { wide, closed } = {}) {
     closeModal(true);
@@ -38,10 +39,11 @@ window.UniEdit = (() => {
     modal.setAttribute("role", "dialog");
     modal.setAttribute("aria-modal", "true");
     modal.setAttribute("aria-label", title);
+    returnTo = document.activeElement;
     modal.innerHTML = `
       <div class="ue-head">
         <h3>${esc(title)}</h3>
-        <button type="button" class="ue-close" aria-label="Close">✕</button>
+        <button type="button" class="ue-close" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
       </div>
       <div class="ue-body">${html}</div>`;
     document.body.append(backdrop, modal);
@@ -69,6 +71,7 @@ window.UniEdit = (() => {
     };
     instant ? drop() : setTimeout(drop, 200);
     if (done) done();
+    if (!instant && returnTo && returnTo.isConnected) returnTo.focus({ preventScroll: true });
   }
 
   document.addEventListener("keydown", (e) => {
@@ -80,23 +83,74 @@ window.UniEdit = (() => {
 
   /* ---------- create ---------- */
 
+  const KINDS = [
+    { id: "movie", name: "Universe", blurb: "A franchise in watch order", hint: "e.g. The Hunger Games", tag: "e.g. Panem, in watch order" },
+    { id: "list", name: "List", blurb: "Any set of titles you like", hint: "e.g. Rainy day films", tag: "e.g. Slow, quiet and good" },
+    { id: "artist", name: "Artist", blurb: "A director or actor's work", hint: "e.g. Denis Villeneuve", tag: "e.g. Director" },
+  ];
+  const kindOf = (id) => KINDS.find((k) => k.id === id) || KINDS[0];
+  const kindRadios = (current, blurbs) =>
+    KINDS.map(
+      (k) => `<label><input type="radio" name="kind" value="${k.id}" ${k.id === current ? "checked" : ""}>
+        <span><b>${k.name}</b>${blurbs ? `<small>${k.blurb}</small>` : ""}</span></label>`,
+    ).join("");
+
+  /* Who directed what, from the catalogue's detail file. It is large and
+     only needed here, so it loads the first time someone makes an artist. */
+  let directors = null;
+  function loadDirectors() {
+    directors ||= new Promise((resolve) => {
+      const read = () => {
+        const map = new Map();
+        Object.entries(window.FILM_DETAILS || {}).forEach(([film, d]) => {
+          if (typeof FILMS === "undefined" || !FILMS[film]) return;
+          String(d.d || "")
+            .split(/,\s*/)
+            .filter(Boolean)
+            .forEach((n) => {
+              const k = n.toLowerCase();
+              if (!map.has(k)) map.set(k, { name: n, films: [] });
+              map.get(k).films.push(film);
+            });
+        });
+        const year = (f) => Number(String(FILMS[f].release || "").slice(0, 4));
+        map.forEach((v) => {
+          v.films.sort((a, b) =>
+            String(FILMS[a].release || "").localeCompare(String(FILMS[b].release || "")),
+          );
+          /* The catalogue holds some films twice, dated a year apart. */
+          v.films = v.films.filter(
+            (f, i) =>
+              !v.films
+                .slice(0, i)
+                .some((g) => FILMS[g].title === FILMS[f].title && Math.abs(year(f) - year(g)) <= 1),
+          );
+        });
+        resolve(map);
+      };
+      if (window.FILM_DETAILS) return read();
+      const el = document.createElement("script");
+      el.src = "assets/js/data/_details.js";
+      el.onload = el.onerror = read;
+      document.head.append(el);
+    });
+    return directors;
+  }
+
   function openCreate({ kind = "movie", name = "", onCreated } = {}) {
     const m = openModal(
       "New",
       `
       <form class="ue-form" id="ueCreate">
         <div class="ue-kind" role="radiogroup" aria-label="What to make">
-          <label><input type="radio" name="kind" value="movie" ${kind !== "list" ? "checked" : ""}>
-            <span><b>Universe</b><small>A franchise in watch order, shown as a timeline</small></span></label>
-          <label><input type="radio" name="kind" value="list" ${kind === "list" ? "checked" : ""}>
-            <span><b>List</b><small>Any set of titles, shown as a poster grid</small></span></label>
+          ${kindRadios(kindOf(kind).id, true)}
         </div>
         <label class="ue-field"><span>Name</span>
           <input name="name" type="text" required maxlength="60" autocomplete="off"
-                 placeholder="e.g. The Hunger Games" value="${esc(name)}"></label>
+                 value="${esc(name)}"></label>
+        <div class="ue-found" id="ueFound" hidden></div>
         <label class="ue-field"><span>Tagline <em>optional</em></span>
-          <input name="tagline" type="text" maxlength="90" autocomplete="off"
-                 placeholder="e.g. Panem, in watch order"></label>
+          <input name="tagline" type="text" maxlength="90" autocomplete="off"></label>
         <div class="ue-actions">
           <button type="submit" class="btn btn-accent">Create and add titles</button>
           <button type="button" class="btn btn-ghost" data-cancel>Cancel</button>
@@ -107,6 +161,65 @@ window.UniEdit = (() => {
     const form = m.querySelector("#ueCreate");
     const nameInput = form.querySelector('[name="name"]');
     setTimeout(() => nameInput.focus(), 50);
+    const found = form.querySelector("#ueFound");
+    const chosen = () => form.querySelector('[name="kind"]:checked').value;
+    let films = [];
+
+    /* Offer the films the catalogue already knows for this name. */
+    async function suggest() {
+      films = [];
+      if (chosen() !== "artist") {
+        found.hidden = true;
+        return;
+      }
+      const map = await loadDirectors();
+      if (chosen() !== "artist" || !form.isConnected) return;
+      const q = nameInput.value.trim().toLowerCase();
+      const exact = map.get(q);
+      if (exact) {
+        films = exact.films;
+        found.innerHTML = `
+          <label class="wl-check"><input type="checkbox" name="fill" checked>
+            <span>Start with the ${films.length} ${films.length === 1 ? "film" : "films"} catalogued as directed by ${esc(exact.name)}</span></label>
+          <p class="ue-found-list">${films
+            .slice(0, 6)
+            .map((f) => esc(FILMS[f].title))
+            .join(", ")}${films.length > 6 ? ` and ${films.length - 6} more` : ""}</p>`;
+        found.hidden = false;
+        return;
+      }
+      const near =
+        q.length < 2
+          ? []
+          : [...map.values()]
+              .filter((d) => d.name.toLowerCase().includes(q))
+              .sort((a, b) => b.films.length - a.films.length)
+              .slice(0, 5);
+      found.innerHTML = near
+        .map(
+          (d) =>
+            `<button type="button" class="chip" data-name="${esc(d.name)}">${esc(d.name)}<span class="n">${d.films.length}</span></button>`,
+        )
+        .join("");
+      found.hidden = !near.length;
+    }
+    found.addEventListener("click", (e) => {
+      const b = e.target.closest("[data-name]");
+      if (!b) return;
+      nameInput.value = b.dataset.name;
+      suggest();
+    });
+    nameInput.addEventListener("input", suggest);
+
+    const relabel = () => {
+      const k = kindOf(chosen());
+      nameInput.placeholder = k.hint;
+      form.querySelector('[name="tagline"]').placeholder = k.tag;
+      suggest();
+    };
+    form.querySelector(".ue-kind").addEventListener("change", relabel);
+    relabel();
+
     form.querySelector("[data-cancel]").addEventListener("click", () => closeModal());
     form.addEventListener("submit", (e) => {
       e.preventDefault();
@@ -120,6 +233,11 @@ window.UniEdit = (() => {
         nameInput.focus();
         return;
       }
+      if (films.length && fd.get("fill"))
+        MU.addItems(
+          u.id,
+          films.map((f) => MU.itemFromPick({ film: f, title: FILMS[f].title })),
+        );
       closeModal(true);
       if (onCreated) onCreated(u);
       else location.href = `${MU.PAGE}?id=${encodeURIComponent(u.id)}&edit=1`;
@@ -148,6 +266,7 @@ window.UniEdit = (() => {
       <optgroup label="Make a new one">
         <option value="__new:movie">+ New universe…</option>
         <option value="__new:list">+ New list…</option>
+        <option value="__new:artist">+ New artist…</option>
       </optgroup>${groups}`;
   }
 
@@ -289,13 +408,12 @@ window.UniEdit = (() => {
                    <input name="tagline" type="text" maxlength="90" value="${esc(u.tagline || "")}"></label>
                  <label class="ue-field"><span>Cover image URL <em>optional - defaults to the first poster</em></span>
                    <input name="cover" type="url" spellcheck="false" value="${esc(u.cover || "")}" placeholder="https://…"></label>
-                 <div class="ue-kind compact" role="radiogroup" aria-label="Show as">
-                   <label><input type="radio" name="kind" value="movie" ${u.kind === "movie" ? "checked" : ""}><span><b>Universe</b></span></label>
-                   <label><input type="radio" name="kind" value="list" ${u.kind === "list" ? "checked" : ""}><span><b>List</b></span></label>
+                 <div class="ue-kind compact" role="radiogroup" aria-label="Filed under">
+                   ${kindRadios(u.kind)}
                  </div>
                  <div class="ue-actions">
                    <button type="submit" class="btn sm">Save</button>
-                   <button type="button" class="btn btn-ghost danger sm" data-delete>Delete ${u.kind === "list" ? "list" : "universe"}</button>
+                   <button type="button" class="btn btn-ghost danger sm" data-delete>Delete this ${MU.KIND_NOUN[u.kind]}</button>
                  </div>
                </form>
              </details>`
@@ -432,7 +550,7 @@ window.UniEdit = (() => {
                 : ""
             }
             <select class="ue-move" aria-label="Move ${esc(it.title)}">${opts}</select>
-            <button type="button" class="ue-icon danger" data-remove aria-label="Remove ${esc(it.title)}">✕</button>
+            <button type="button" class="ue-icon danger" data-remove aria-label="Remove ${esc(it.title)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
           </span>
         </li>`;
       })

@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <% if (base) { %><base href="<%= base %>" /><% } %>
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <%- include("partials/head") %>
     <title><%= c.name %> - Media Vault</title>
     <meta name="description" content="<%= c.name %> - <%= c.tagline %>" />
@@ -27,25 +27,20 @@
         </div>
       </header>
 
-      <section class="hero wrap">
-        <p class="eyebrow reveal">Collection</p>
-        <h1 class="reveal" style="--d:60ms"><%= c.name %></h1>
-        <p class="lede reveal" style="--d:130ms">
-          <%= c.tagline %>. Open any of them for the full season and episode
-          breakdown - progress is tracked there, and counted here.
-        </p>
-
-        <div class="hero-stats reveal" style="--d:200ms">
-          <div class="hstat"><b id="hsUniverses">0</b><span>series</span></div>
-          <div class="hstat"><b id="hsTitles">0</b><span>episodes</span></div>
-          <div class="hstat"><b id="hsWatched">0</b><span>watched</span></div>
-          <div class="hstat"><b id="hsHours">-</b><span>episodes left</span></div>
-        </div>
+      <section class="hero home-hero wrap">
+        <h1 class="reveal"><%= c.name %></h1>
+        <dl class="hero-stats reveal">
+          <div class="hstat"><dt>series</dt><dd id="hsUniverses">0</dd></div>
+          <div class="hstat"><dt>episodes</dt><dd id="hsTitles">0</dd></div>
+          <div class="hstat"><dt>watched</dt><dd id="hsWatched">0</dd></div>
+          <div class="hstat"><dt>left</dt><dd id="hsHours">0</dd></div>
+        </dl>
+        <p class="lede"><%= c.tagline %></p>
       </section>
 
       <section class="wrap section" id="members">
-        <div class="section-bar reveal">
-          <h2><%= c.name %></h2>
+        <div class="section-bar">
+          <h2>Series</h2>
           <input class="section-search" type="search" data-search="<%= c.kind %>"
                  placeholder="Search…" aria-label="Search this collection" />
           <span class="crumb" id="colShown"></span>
@@ -63,7 +58,7 @@
       </footer>
     </div>
 
-    <script src="assets/js/config.js"></script>
+    <%- include("partials/motion") %>    <script src="assets/js/config.js"></script>
     <script src="assets/js/store.js"></script>
     <script src="assets/js/cloud.js"></script>
     <script src="assets/js/data/merges.js"></script>

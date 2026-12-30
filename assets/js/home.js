@@ -59,7 +59,6 @@
     const filler = all[`__filler_${uni.id}`] || {};
     const fillerKeys = Object.keys(filler).filter((k) => EP_KEY.test(k));
     const ticked = Object.keys(bucket).filter((k) => EP_KEY.test(k));
-    const doneEps = ticked.filter((k) => !filler[k]).length;
 
     const cat = CATALOGUES[uni.id];
     const films = cat
@@ -163,8 +162,6 @@
     };
   }
 
-  let showingOngoing = false;
-
   const isOngoing = (uni) => {
     const flag = Store.exportAll().__flags || {};
     if (flag[`ongoing:${uni.id}`]) return true;
@@ -179,36 +176,6 @@
     const meta = counts[uni.id];
     return !!(meta && meta.ongoing);
   };
-
-  const isStarted = (uni) => statsFor(uni).done > 0;
-
-  function ongoingList(kind) {
-    const source =
-      (kind === "show" || kind === "anime") && typeof UserVault !== "undefined"
-        ? UserVault.asUniverses(kind)
-        : UNIVERSES;
-
-    return source.filter(
-      (u) =>
-        (u.kind || "movie") === kind &&
-        !u.fromList &&
-        isOngoing(u) &&
-        isStarted(u),
-    );
-  }
-
-  function syncOngoingButton(kind) {
-    const btn = document.getElementById("ongoingBtn");
-    if (!btn) return;
-    const n = ongoingList(kind).length;
-    btn.hidden = true;
-    void n;
-    btn.classList.toggle("active", showingOngoing);
-    btn.setAttribute("aria-pressed", String(showingOngoing));
-    btn.textContent = showingOngoing
-      ? "Show all"
-      : `◉ Ongoing${n ? ` (${n})` : ""}`;
-  }
 
   const HIDDEN_KEY = "mediavault.hidden";
 
@@ -307,6 +274,15 @@
   };
 
   const ARCHIVE_KINDS = new Set(["show", "anime"]);
+  /* Movie-library sections a card can be moved between. */
+  const FILED = new Set(["list", "movie", "artist"]);
+  const SECTION_NAME = {
+    list: "Lists",
+    movie: "Movie universes",
+    artist: "Artists",
+    show: "Shows",
+    anime: "Anime",
+  };
   let showingArchive = false;
 
   const isArchived = (uni) => {
@@ -333,9 +309,13 @@
     const el = document.createElement("button");
     el.type = "button";
     el.className = "uni-card reveal uni-card-archive";
-    el.style.setProperty("--d", `${Math.min(i, 12) * 55}ms`);
+    el.dataset.flip = "__archive";
     el.innerHTML = `
-      <span class="arch-mark" aria-hidden="true">${showingArchive ? "↩" : "▤"}</span>
+      <div class="uni-cover"><span class="arch-mark" aria-hidden="true">${
+        showingArchive
+          ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 010 12h-3"/></svg>'
+          : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="5" rx="1"/><path d="M5 9v11h14V9M10 13h4"/></svg>'
+      }</span></div>
       <div class="uni-content">
         <h3>${showingArchive ? "Back to watching" : "Archive"}</h3>
         <p class="uni-tagline">${
@@ -343,15 +323,12 @@
             ? "Everything still in progress"
             : "Finished, or filed away yourself"
         }</p>
-        <div class="uni-foot-row">
-          <span><b>${count}</b> archived</span>
-          <span class="uni-arrow">${showingArchive ? "←" : "→"}</span>
-        </div>
+        <div class="uni-foot-row"><span class="uni-tally"><b>${count}</b> archived</span></div>
       </div>`;
     el.addEventListener("click", () => {
       showingArchive = !showingArchive;
       pages[kind] = 0;
-      renderGrid(kind);
+      Motion.flip(document.getElementById(KINDS[kind]), () => renderGrid(kind));
     });
     return el;
   }
@@ -378,7 +355,7 @@
     el.href = pagePath(c.kind, c.id);
     el.className = "uni-card reveal";
     el.dataset.name = (c.name + " " + c.tagline).toLowerCase();
-    el.style.setProperty("--d", `${Math.min(i, 12) * 55}ms`);
+    el.dataset.flip = `c:${c.id}`;
     el.innerHTML = `
       <div class="uni-cover">
         ${
@@ -386,15 +363,12 @@
             ? `<img src="${c.cover}" alt="" loading="lazy" decoding="async" onerror="this.remove();">`
             : ""
         }
+        <span class="uni-meter"><i data-pct="${s.pct}"></i></span>
       </div>
       <div class="uni-content">
         <h3>${c.name}</h3>
         <p class="uni-tagline">${c.tagline}</p>
-        <div class="uni-meter"><i data-pct="${s.pct}"></i></div>
-        <div class="uni-foot-row">
-          <span><b>${(c.members || []).length}</b> series</span>
-          <span class="uni-arrow">→</span>
-        </div>
+        <div class="uni-foot-row"><span class="uni-tally"><b>${(c.members || []).length}</b> series</span></div>
       </div>`;
     return el;
   }
@@ -421,47 +395,62 @@
     el.className = "uni-card reveal";
     el.dataset.name = (uni.name + " " + uni.tagline).toLowerCase();
     el.dataset.uni = uni.id;
-    el.draggable = true;
-    el.style.setProperty("--ua", uni.accent);
-    el.style.setProperty("--ua-2", uni.accent2);
-    el.style.setProperty("--d", `${Math.min(i, 12) * 55}ms`);
+    el.dataset.flip = uni.id;
+    el.draggable = false;
+
+    const full = s.total > 0 && s.done >= s.total;
+    const meta = (window.SERIES_COUNTS || {})[uni.id];
+    const others =
+      !s.parts && meta && meta.shows > 1
+        ? (meta.perShow || []).slice(1).map((sh) => sh.title)
+        : [];
+    const count =
+      s.parts && s.parts.length > 1
+        ? `<span class="uni-parts" title="${s.done} of ${s.total} in total">${s.parts
+            .map(
+              (p) =>
+                `<span title="${escHome(p.title)}"><b>${p.done}</b>/${p.unknown ? "?" : p.total}</span>`,
+            )
+            .join('<i aria-hidden="true">|</i>')}</span>`
+        : `<span class="uni-tally"><b>${s.done}</b> of ${s.total}</span>`;
 
     el.innerHTML = `
       <div class="uni-cover">
+        <span class="ph-init">${escHome(uni.name.slice(0, 2).toUpperCase())}</span>
         ${
           uni.cover
-            ? `<img src="${uni.cover}" alt="" loading="lazy" decoding="async"
+            ? `<img src="${escHome(uni.cover)}" alt="" loading="lazy" decoding="async" draggable="false"
              onerror="this.remove();">`
             : ""
         }
+        <span class="uni-meter${full ? " full" : ""}"><i data-pct="${s.pct}"></i></span>
       </div>
       <div class="uni-content">
         <h3>${escHome(uni.name)}</h3>
         <p class="uni-tagline">${escHome(uni.tagline)}</p>
-        <div class="uni-meter"><i data-pct="${s.pct}"></i></div>
         <div class="uni-foot-row">
+          ${count}
+          ${others.length ? `<span class="uni-count" title="Also here: ${escHome(others.join(", "))}">+${others.length} more</span>` : ""}
           ${uni.custom ? '<span class="uni-mine" title="Made by you">Yours</span>' : ""}
-          ${
-            s.parts && s.parts.length > 1
-              ? `<span class="uni-parts" title="${s.done} of ${s.total} in total">${s.parts
-                  .map(
-                    (p) =>
-                      `<span title="${String(p.title).replace(/"/g, "&quot;")}"><b>${p.done}</b>/${p.unknown ? "?" : p.total}</span>`,
-                  )
-                  .join('<i aria-hidden="true">|</i>')}</span>`
-              : `<span><b>${s.done}</b> / ${s.total}</span>`
-          }
-          ${(() => {
-            if (s.parts) return "";
-            const meta = (window.SERIES_COUNTS || {})[uni.id];
-            if (!meta || meta.shows <= 1) return "";
-            const others = (meta.perShow || []).slice(1).map((s) => s.title);
-            return `<span class="uni-count" title="Also here: ${others.join(", ")}">+${others.length} more</span>`;
-          })()}
-          ${isOngoing(uni) ? '<span class="uni-live" title="Still releasing">◉<em> Ongoing</em></span>' : ""}
-          <span class="uni-arrow">→</span>
+          ${isOngoing(uni) ? '<span class="uni-live" title="Still releasing">Airing</span>' : ""}
         </div>
       </div>`;
+
+    if (FILED.has(uni.kind || "movie") && window.MyUniverses) {
+      const more = document.createElement("button");
+      more.type = "button";
+      more.className = "uni-more";
+      more.setAttribute("aria-label", `Options for ${uni.name}`);
+      more.setAttribute("aria-haspopup", "menu");
+      more.innerHTML =
+        '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>';
+      more.addEventListener("click", (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        cardMenu(uni, more);
+      });
+      el.appendChild(more);
+    }
 
     if (ARCHIVE_KINDS.has(uni.kind || "movie")) {
       const archived = isArchived(uni);
@@ -473,7 +462,9 @@
         "aria-label",
         archived ? `Unarchive ${uni.name}` : `Archive ${uni.name}`,
       );
-      arch.textContent = archived ? "↩" : "▤";
+      arch.innerHTML = archived
+        ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 010 12h-3"/></svg>'
+        : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="5" rx="1"/><path d="M5 9v11h14V9M10 13h4"/></svg>';
       arch.addEventListener("click", (e) => {
         e.preventDefault();
         e.stopPropagation();
@@ -486,7 +477,8 @@
       del.className = "uni-remove";
       del.title = `Remove ${uni.name}`;
       del.setAttribute("aria-label", `Remove ${uni.name}`);
-      del.textContent = "✕";
+      del.innerHTML =
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
       del.addEventListener("click", (e) => {
         e.preventDefault();
         e.stopPropagation();
@@ -499,35 +491,18 @@
     return el;
   }
 
-  function renderGrid(kind) {
-    const grid = document.getElementById(KINDS[kind]);
-    if (!grid) return;
-    const q = searches[kind].trim().toLowerCase();
-    const COUNTRY_LISTS =
-      typeof COUNTRIES !== "undefined"
-        ? new Set(
-            Object.values(COUNTRIES)
-              .map((c) => c.list)
-              .filter(Boolean),
-          )
-        : new Set();
-
-    const gone = hiddenIds();
-
-    if (COLLECTION) {
-      const members = new Set(COLLECTION.members || []);
-      let mine = UNIVERSES.filter((u) => members.has(u.id) && !gone.has(u.id))
-        .filter(
-          (u) => !q || (u.name + " " + u.tagline).toLowerCase().includes(q),
+  const COUNTRY_LISTS =
+    typeof COUNTRIES !== "undefined"
+      ? new Set(
+          Object.values(COUNTRIES)
+            .map((c) => c.list)
+            .filter(Boolean),
         )
-        .sort((a, b) => a.name.localeCompare(b.name));
-      return paint(
-        kind,
-        grid,
-        mine.map((u) => (j) => card(u, j)),
-      );
-    }
+      : new Set();
 
+  /* Everything filed under a section, before search or ordering. */
+  function sourceList(kind) {
+    const gone = hiddenIds();
     const SELF_SERVE = kind === "show" || kind === "anime";
     const mine =
       typeof UserVault !== "undefined" && SELF_SERVE
@@ -554,14 +529,36 @@
       }
     }
 
-    let list = (SELF_SERVE ? [...mine, ...trackedBuiltIn] : UNIVERSES)
+    return (SELF_SERVE ? [...mine, ...trackedBuiltIn] : UNIVERSES)
       .filter((u) => (u.kind || "movie") === kind)
       .filter((u) => u.userAdded || !gone.has(u.id))
       .filter((u) => !u.fromList)
-      .filter((u) => !COUNTRY_LISTS.has(u.id))
-      .filter(
-        (u) => !q || (u.name + " " + u.tagline).toLowerCase().includes(q),
+      .filter((u) => !COUNTRY_LISTS.has(u.id));
+  }
+
+  function renderGrid(kind) {
+    const grid = document.getElementById(KINDS[kind]);
+    if (!grid) return;
+    const q = searches[kind].trim().toLowerCase();
+    const gone = hiddenIds();
+
+    if (COLLECTION) {
+      const members = new Set(COLLECTION.members || []);
+      let mine = UNIVERSES.filter((u) => members.has(u.id) && !gone.has(u.id))
+        .filter(
+          (u) => !q || (u.name + " " + u.tagline).toLowerCase().includes(q),
+        )
+        .sort((a, b) => a.name.localeCompare(b.name));
+      return paint(
+        kind,
+        grid,
+        mine.map((u) => (j) => card(u, j)),
       );
+    }
+
+    let list = sourceList(kind).filter(
+      (u) => !q || (u.name + " " + u.tagline).toLowerCase().includes(q),
+    );
 
     if (kind === "collection") {
       const mode = document.body.dataset.mode || "movie";
@@ -584,20 +581,6 @@
       return paint(kind, grid, [...collections, ...lists]);
     }
 
-    if (showingOngoing && ARCHIVE_KINDS.has(kind)) {
-      const live = ongoingList(kind).filter(
-        (u) =>
-          !gone.has(u.id) &&
-          (!q || (u.name + " " + u.tagline).toLowerCase().includes(q)),
-      );
-      syncOngoingButton(kind);
-      return paint(
-        kind,
-        grid,
-        live.map((u) => (j) => card(u, j)),
-      );
-    }
-
     let archivedCount = 0;
     if (ARCHIVE_KINDS.has(kind)) {
       const archived = list.filter(isArchived);
@@ -612,19 +595,6 @@
       const settled = list.filter((u) => !inFlight.includes(u));
       inFlight.sort((a, b) => statsFor(b).pct - statsFor(a).pct);
       list = [...inFlight, ...settled];
-
-      const legacySort = () =>
-        list.sort((a, b) => {
-          const sa = statsFor(a);
-          const sb = statsFor(b);
-          const started = (s) => (s.done > 0 ? 1 : 0);
-          return (
-            started(sb) - started(sa) ||
-            sb.pct - sa.pct ||
-            a.name.localeCompare(b.name)
-          );
-        });
-      void legacySort;
     }
 
     const leading = [];
@@ -633,8 +603,6 @@
     }
 
     if (!ARCHIVE_KINDS.has(kind)) list = applyOrder(kind, list);
-
-    syncOngoingButton(kind);
 
     let ongoing = [];
     if (ARCHIVE_KINDS.has(kind) && !showingArchive) {
@@ -671,12 +639,7 @@
     const sub = block.querySelector(".uni-grid");
     sub.innerHTML = "";
     list.forEach((u, j) => sub.appendChild(safeCard((k) => card(u, k), j, u)));
-    initReveal(sub);
-    requestAnimationFrame(() => {
-      sub.querySelectorAll(".uni-meter i[data-pct]").forEach((bar) => {
-        bar.style.width = bar.dataset.pct + "%";
-      });
-    });
+    drawBars(sub);
     const empty = document.querySelector(`[data-empty="${kind}"]`);
     if (empty) empty.hidden = true;
   }
@@ -710,100 +673,181 @@
     return [...placed, ...rest];
   }
 
-  function makeSortable(kind, grid) {
-    if (grid.dataset.sortable) return;
-    grid.dataset.sortable = "1";
+  /* The full order of a section, including cards hidden by a search. */
+  const orderedIds = (kind) => applyOrder(kind, sourceList(kind)).map((u) => u.id);
 
-    let dragging = null;
-    let edgeTimer = null;
+  function placeInOrder(kind, id, { beforeId, afterId, first }) {
+    const ids = orderedIds(kind).filter((x) => x !== id);
+    let at = ids.length;
+    if (first) at = 0;
+    else if (beforeId && ids.includes(beforeId)) at = ids.indexOf(beforeId);
+    else if (afterId && ids.includes(afterId)) at = ids.indexOf(afterId) + 1;
+    ids.splice(at, 0, id);
+    saveOrder(kind, ids);
+  }
 
-    const track = grid.closest("[data-track]") || grid.parentElement;
+  let holding = false;
+  const redraw = (kinds) =>
+    Motion.flip(
+      kinds.map((k) => document.getElementById(KINDS[k])),
+      () => kinds.forEach(renderGrid),
+    );
 
-    function edgeScroll(x) {
-      if (!track) return;
-      const box = track.getBoundingClientRect();
-      const zone = 90;
-      let dir = 0;
-      if (x < box.left + zone) dir = -1;
-      else if (x > box.right - zone) dir = 1;
+  /* Reorder a card, or file it under another section. */
+  function moveCard({ id, from, to, ...where }) {
+    const uni = UNIVERSES.find((u) => u.id === id);
+    const kinds = from === to ? [from] : [from, to];
+    const before = kinds.map((k) => [k, savedOrder(k)]);
+    const same = JSON.stringify(orderedIds(from));
 
-      if (!dir) {
-        clearInterval(edgeTimer);
-        edgeTimer = null;
-        return;
-      }
-      if (edgeTimer) return;
-      edgeTimer = setInterval(() => {
-        track.scrollBy({ left: dir * 24, behavior: "auto" });
-      }, 16);
+    holding = true;
+    if (from !== to) MyUniverses.setKind(id, to);
+    placeInOrder(to, id, where);
+    holding = false;
+    if (where.first && pages[to] !== undefined) pages[to] = 0;
+    redraw(kinds);
+    if (from === to && JSON.stringify(orderedIds(from)) === same) return;
+
+    toast(
+      from === to ? "Order saved" : `Moved ${uni ? uni.name : "it"} to ${SECTION_NAME[to]}`,
+      {
+        label: "Undo",
+        action: () => {
+          holding = true;
+          if (from !== to) MyUniverses.setKind(id, from);
+          before.forEach(([k, ids]) => saveOrder(k, ids));
+          holding = false;
+          redraw(kinds);
+        },
+      },
+    );
+  }
+
+  /* ---------- card menu: the same moves without dragging ---------- */
+
+  let menu = null;
+  function closeMenu(refocus) {
+    if (!menu) return;
+    const { el, anchor } = menu;
+    menu = null;
+    el.remove();
+    anchor.setAttribute("aria-expanded", "false");
+    if (refocus) anchor.focus();
+  }
+
+  function cardMenu(uni, anchor) {
+    const wasOpen = menu && menu.anchor === anchor;
+    closeMenu();
+    if (wasOpen) return;
+    const kind = uni.kind || "movie";
+    const el = document.createElement("div");
+    el.className = "card-menu";
+    el.setAttribute("role", "menu");
+    const item = (label, fn) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.setAttribute("role", "menuitem");
+      b.textContent = label;
+      b.addEventListener("click", () => {
+        closeMenu();
+        fn();
+      });
+      el.append(b);
+    };
+    [...FILED]
+      .filter((k) => k !== kind)
+      .forEach((k) =>
+        item(`Move to ${SECTION_NAME[k]}`, () =>
+          moveCard({ id: uni.id, from: kind, to: k, first: true }),
+        ),
+      );
+    const ids = orderedIds(kind);
+    const at = ids.indexOf(uni.id);
+    if (at > 0) {
+      item("Move to the front", () =>
+        moveCard({ id: uni.id, from: kind, to: kind, first: true }),
+      );
+      item("Move earlier", () =>
+        moveCard({ id: uni.id, from: kind, to: kind, beforeId: ids[at - 1] }),
+      );
     }
-
-    function stopEdge() {
-      clearInterval(edgeTimer);
-      edgeTimer = null;
-    }
-
-    grid.addEventListener("dragstart", (e) => {
-      const card = e.target.closest("[data-uni]");
-      if (!card) return;
-      dragging = card;
-      card.classList.add("dragging");
-      grid.classList.add("reordering");
-      e.dataTransfer.effectAllowed = "move";
-      e.dataTransfer.setData("text/plain", card.dataset.uni);
+    if (at < ids.length - 1)
+      item("Move later", () =>
+        moveCard({ id: uni.id, from: kind, to: kind, afterId: ids[at + 1] }),
+      );
+    item("Add or remove titles", () => {
+      location.href = `${uni.href}${uni.href.includes("?") ? "&" : "?"}edit=1`;
     });
+    document.body.append(el);
 
-    grid.addEventListener("dragend", () => {
-      stopEdge();
-      grid.classList.remove("reordering");
-      if (!dragging) return;
-      dragging.classList.remove("dragging");
-      dragging = null;
-      commitOrder(kind, grid);
+    const a = anchor.getBoundingClientRect();
+    const left = Math.min(
+      Math.max(8, a.right - el.offsetWidth),
+      window.innerWidth - el.offsetWidth - 8,
+    );
+    const below = a.bottom + 6 + el.offsetHeight < window.innerHeight - 70;
+    el.style.left = `${left + window.scrollX}px`;
+    el.style.top = `${(below ? a.bottom + 6 : a.top - el.offsetHeight - 6) + window.scrollY}px`;
+    anchor.setAttribute("aria-expanded", "true");
+    menu = { el, anchor };
+    el.firstElementChild.focus({ preventScroll: true });
+  }
+
+  document.addEventListener("click", (e) => {
+    if (menu && !menu.el.contains(e.target)) closeMenu();
+  });
+  document.addEventListener("keydown", (e) => {
+    if (!menu) return;
+    const items = [...menu.el.children];
+    const i = items.indexOf(document.activeElement);
+    if (e.key === "Escape") closeMenu(true);
+    else if (e.key === "ArrowDown") items[(i + 1) % items.length].focus();
+    else if (e.key === "ArrowUp") items[(i - 1 + items.length) % items.length].focus();
+    else return;
+    e.preventDefault();
+  });
+
+  /* ---------- drag ---------- */
+
+  const DRAGGABLE = COLLECTION
+    ? []
+    : ["list", "movie", "artist", "show", "anime"].filter((k) => KINDS[k]);
+  if (DRAGGABLE.length && window.CardDrag) {
+    const grids = {};
+    DRAGGABLE.forEach((k) => {
+      grids[k] = document.getElementById(KINDS[k]);
+      grids[k].dataset.sortable = "1";
     });
-
-    grid.addEventListener("dragover", (e) => {
-      if (!dragging) return;
-      e.preventDefault();
-      edgeScroll(e.clientX);
-
-      const over = e.target.closest("[data-uni]");
-      if (over && over !== dragging) {
-        const box = over.getBoundingClientRect();
-        const after = e.clientX > box.left + box.width / 2;
-        over.parentElement.insertBefore(
-          dragging,
-          after ? over.nextSibling : over,
-        );
-        return;
-      }
-
-      const page = e.target.closest(".carousel-page");
-      if (page && !page.contains(dragging)) page.appendChild(dragging);
-    });
-
-    grid.addEventListener("dragleave", (e) => {
-      if (!grid.contains(e.relatedTarget)) stopEdge();
+    CardDrag.attach({
+      grids,
+      targets: (k) =>
+        FILED.has(k) && window.MyUniverses
+          ? DRAGGABLE.filter((x) => FILED.has(x))
+          : [k],
+      label: (k) => SECTION_NAME[k],
+      size: () => perPage().n,
+      cols: () => perPage().cols,
+      turn: (kind, dir) => {
+        const next = pages[kind] + dir;
+        if (next >= 0 && next < pageCount(kind)) scrollToPage(kind, next);
+      },
+      onDrop: moveCard,
+      onCancel: () => redraw(DRAGGABLE),
     });
   }
 
-  function commitOrder(kind, grid) {
-    const ids = [...grid.querySelectorAll("[data-uni]")].map(
-      (c) => c.dataset.uni,
-    );
-    if (!ids.length) return;
-    saveOrder(kind, ids);
-
-    renderGrid(kind);
-    if (typeof toast === "function") {
-      toast("Order saved", {
-        label: "Reset",
-        action: () => {
-          saveOrder(kind, []);
-          renderGrid(kind);
-        },
-      });
+  /* Cards arrive with a stagger once; later redraws just appear in place. */
+  const drawn = new WeakSet();
+  function drawBars(grid) {
+    const bars = grid.querySelectorAll(".uni-meter i[data-pct]");
+    if (drawn.has(grid)) {
+      grid.querySelectorAll(".reveal").forEach((n) => n.classList.add("in"));
+      bars.forEach((b) => (b.style.width = `${b.dataset.pct}%`));
+      return;
     }
+    drawn.add(grid);
+    initReveal(grid);
+    Motion.bars(bars);
   }
 
   function safeCard(make, j, uni) {
@@ -821,21 +865,13 @@
 
     if (grid.classList.contains("uni-grid")) {
       cells.forEach((make, j) => grid.appendChild(safeCard(make, j)));
-      makeSortable(kind, grid);
 
       const empty = document.querySelector(`[data-empty="${kind}"]`);
       if (empty) empty.hidden = cells.length > 0;
       const shown = document.getElementById("colShown");
       if (shown) shown.textContent = `${cells.length} shown`;
 
-      initReveal(grid);
-      requestAnimationFrame(() => {
-        grid.querySelectorAll(".uni-meter i[data-pct]").forEach((bar) => {
-          setTimeout(() => {
-            bar.style.width = bar.dataset.pct + "%";
-          }, 220);
-        });
-      });
+      drawBars(grid);
       return;
     }
 
@@ -862,8 +898,7 @@
         empty.innerHTML = `
           <b>No ${noun} yet</b>
           <p>Use <strong>+ Add ${kind === "anime" ? "anime" : "show"}</strong> above to search and add
-          any series. It is saved to your vault, and the lists below are
-          there to browse in the meantime.</p>`;
+          any series, or pick one out of the lists on this page.</p>`;
       }
     }
 
@@ -872,15 +907,164 @@
     updateNav(kind, total);
     scrollToPage(kind, pages[kind], false);
 
-    makeSortable(kind, grid);
-    initReveal(grid);
-    requestAnimationFrame(() => {
-      grid.querySelectorAll(".uni-meter i[data-pct]").forEach((bar) => {
-        setTimeout(() => {
-          bar.style.width = bar.dataset.pct + "%";
-        }, 220);
-      });
+    drawBars(grid);
+  }
+
+  /* ---------- up next: carry on with whatever is part-way through ---------- */
+
+  const UP_MAX = 12;
+  const CHECK_SVG =
+    '<svg viewBox="0 0 14 14" aria-hidden="true"><path d="M2 7.5 5.5 11 12 3.5"/></svg>';
+  const MODE = document.body.dataset.mode || "movie";
+
+  function nextFilm(uni) {
+    const cat = CATALOGUES[uni.id];
+    if (!cat || !cat.items) return null;
+    const items = countable(resolvedItems(cat));
+    let last = 0;
+    let done = 0;
+    const left = [];
+    items.forEach((it) => {
+      if (itemDone(uni, it)) {
+        done += 1;
+        last = Math.max(last, Store.seenAt(...progressRef(uni.id, it)));
+      } else if (!isFuture(it.release)) left.push(it);
     });
+    if (!done || !left.length) return null;
+    left.sort((a, b) => a.w - b.w);
+    const it = left[0];
+    const poster = it.poster || (cat.posters && cat.posters[it.id]) || "";
+    return {
+      uni,
+      ref: progressRef(uni.id, it),
+      last,
+      title: it.title,
+      line: [it.release ? it.release.slice(0, 4) : "", it.mins ? fmtRuntime(it.mins) : ""],
+      poster:
+        !poster || /^https?:|^assets\//.test(poster) ? poster : cat.imgDir + poster,
+      done,
+      total: items.length,
+      href: uni.href,
+    };
+  }
+
+  function upNext() {
+    if (MODE === "movie") {
+      const weight = (u) => (u.custom ? 0 : { movie: 0, artist: 1, list: 2 }[u.kind || "movie"]);
+      const rows = ["movie", "artist", "list"]
+        .flatMap(sourceList)
+        .map(nextFilm)
+        .filter(Boolean)
+        .sort(
+          (a, b) =>
+            weight(a.uni) - weight(b.uni) ||
+            b.last - a.last ||
+            b.done / b.total - a.done / a.total,
+        );
+      /* The same film can lead several lists; show it once. */
+      const seen = new Set();
+      return rows
+        .filter((r) => {
+          const k = r.ref.join("|");
+          return seen.has(k) ? false : seen.add(k);
+        })
+        .slice(0, UP_MAX);
+    }
+    if (typeof UserVault === "undefined") return [];
+    return UserVault.asUniverses(MODE)
+      .filter((u) => !isArchived(u))
+      .map((uni) => {
+        const s = statsFor(uni);
+        const n = s.done > 0 && UserVault.nextEpisode(uni.tmdbId);
+        return (
+          n && {
+            uni,
+            ref: [n.uni, n.key],
+            last: n.last,
+            title: n.title,
+            line: [`S${n.season} E${n.ep}`, n.mins ? fmtRuntime(n.mins) : ""],
+            poster: uni.cover,
+            done: s.done,
+            total: s.total,
+            href: uni.href,
+          }
+        );
+      })
+      .filter(Boolean)
+      .sort((a, b) => b.last - a.last || b.done / b.total - a.done / a.total)
+      .slice(0, UP_MAX);
+  }
+
+  function fillNext(el, n) {
+    el.dataset.flip = `next:${n.uni.id}`;
+    const pct = n.total ? (n.done / n.total) * 100 : 0;
+    el.innerHTML = `
+      <a class="next-link" href="${escHome(n.href)}">
+        <span class="next-poster">
+          <span class="ph-init">${escHome(n.uni.name.slice(0, 2).toUpperCase())}</span>
+          ${n.poster ? `<img src="${escHome(n.poster)}" alt="" loading="lazy" decoding="async" onerror="this.remove();">` : ""}
+        </span>
+        <span class="next-text">
+          <span class="next-uni">${escHome(n.uni.name)}</span>
+          <b>${escHome(n.title)}</b>
+          <span class="next-line">${n.line.filter(Boolean).map(escHome).join(" · ")}</span>
+          <span class="next-progress"><span class="next-bar"><i style="width:${pct}%"></i></span>${n.done} of ${n.total}</span>
+        </span>
+      </a>
+      <button type="button" class="tl-check" aria-label="Mark ${escHome(n.title)} watched">${CHECK_SVG}</button>`;
+    el.querySelector(".tl-check").addEventListener("click", (e) => tickNext(el, n, e.currentTarget));
+  }
+
+  function tickNext(el, n, btn) {
+    btn.disabled = true;
+    el.classList.add("done");
+    holding = true;
+    Store.setRefs([n.ref], true);
+    holding = false;
+    Motion.tick(btn, true);
+    const settle = () => {
+      Object.keys(KINDS).forEach(renderGrid);
+      updateGlobals();
+    };
+    setTimeout(() => {
+      const following = upNext().find((x) => x.uni.id === n.uni.id);
+      if (following)
+        Motion.swap(el, () => {
+          el.classList.remove("done");
+          fillNext(el, following);
+        });
+      else renderUpNext();
+      settle();
+    }, 420);
+    toast(`Watched ${n.title}`, {
+      label: "Undo",
+      action: () => {
+        Store.setRefs([n.ref], false);
+        renderUpNext();
+        settle();
+      },
+    });
+  }
+
+  let nextShown = false;
+  function renderUpNext() {
+    const box = document.getElementById("upNext");
+    if (!box) return;
+    const rows = upNext();
+    box.hidden = !rows.length;
+    const track = box.querySelector(".next-track");
+    Motion.flip(nextShown ? track : null, () => {
+      track.replaceChildren(
+        ...rows.map((n) => {
+          const el = document.createElement("article");
+          el.className = "next-card";
+          fillNext(el, n);
+          return el;
+        }),
+      );
+    });
+    if (!nextShown && rows.length) Motion.enter(track.children);
+    nextShown = nextShown || rows.length > 0;
   }
 
   function pageCount(kind) {
@@ -911,7 +1095,9 @@
   }
 
   function render() {
+    if (holding) return;
     Object.keys(KINDS).forEach(renderGrid);
+    renderUpNext();
     updateGlobals();
   }
 
@@ -965,18 +1151,8 @@
 
   window.refreshHome = render;
 
-  function countUp(el, target) {
-    const start = performance.now();
-    const from = parseFloat(el.dataset.v || "0");
-    function step(now) {
-      const p = Math.min((now - start) / 900, 1);
-      const eased = 1 - Math.pow(1 - p, 3);
-      el.textContent = Math.round(from + (target - from) * eased);
-      if (p < 1) requestAnimationFrame(step);
-      else el.dataset.v = target;
-    }
-    requestAnimationFrame(step);
-  }
+  const countUp = (el, target) =>
+    el && Motion.count(el, target, (n) => Math.round(n).toLocaleString());
 
   function updateGlobals() {
     const seen = new Set();
@@ -995,16 +1171,23 @@
     if (showsOnly && window.SERIES_COUNTS) {
       let eps = 0;
       let epsDone = 0;
-      mine.forEach((u) => {
-        const s = seriesStats(u);
-        if (!s) return;
+      /* Count what is on this page's shelf, added shows included. */
+      const shelf = COLLECTION
+        ? mine
+        : kinds.filter((k) => EPISODIC.has(k)).flatMap(sourceList);
+      shelf.forEach((u) => {
+        const s = statsFor(u);
         eps += s.total;
         epsDone += s.done;
       });
-      countUp(document.getElementById("hsUniverses"), mine.length);
+      const figures = document.querySelector(".hero-stats");
+      if (figures) figures.hidden = !shelf.length;
+      countUp(document.getElementById("hsUniverses"), shelf.length);
       countUp(document.getElementById("hsTitles"), eps);
       countUp(document.getElementById("hsWatched"), epsDone);
-      document.getElementById("hsHours").textContent = `${eps - epsDone}`;
+      countUp(document.getElementById("hsHours"), eps - epsDone);
+      const first = document.getElementById("firstRun");
+      if (first) first.hidden = epsDone > 0;
       return;
     }
 
@@ -1020,7 +1203,6 @@
         if (Store.has(bucket, id)) {
           watched += 1;
           mins += it.mins || 0;
-        } else {
         }
       });
     });
@@ -1028,6 +1210,9 @@
     countUp(document.getElementById("hsUniverses"), mine.length);
     countUp(document.getElementById("hsTitles"), titles);
     countUp(document.getElementById("hsWatched"), watched);
+
+    const first = document.getElementById("firstRun");
+    if (first) first.hidden = watched > 0;
 
     const hours = document.getElementById("hsHours");
     hours.textContent = mins
@@ -1046,7 +1231,7 @@
       const kind = input.dataset.search;
       searches[kind] = input.value;
       pages[kind] = 0;
-      renderGrid(kind);
+      Motion.flip(document.getElementById(KINDS[kind]), () => renderGrid(kind));
     });
   });
 
@@ -1090,15 +1275,6 @@
       };
       reader.readAsText(file);
     });
-
-  on("ongoingBtn", "click", () => {
-    showingOngoing = !showingOngoing;
-    const kind = Object.keys(KINDS).find((k) => ARCHIVE_KINDS.has(k));
-    if (kind) {
-      pages[kind] = 0;
-      renderGrid(kind);
-    }
-  });
 
   on("resetBtn", "click", () => {
     if (

@@ -187,7 +187,7 @@
                   aria-label="Mark season ${season.n} watched">✓</button>
           <button class="season-name" data-collapse="${key}"
                   aria-expanded="${!collapsed}">
-            <span class="chev">▾</span>
+            <span class="chev" aria-hidden="true"></span>
             <b>Season ${season.n}${absOn() ? ` · ${absRange(show, season)}` : season.label ? ` · ${esc(season.label)}` : ""}</b>
           </button>
           <span class="season-meta">
@@ -231,7 +231,7 @@
           <button class="season-box${boxState}" data-chain-toggle="${key}"
                   aria-label="Mark episodes ${from} to ${to} watched">✓</button>
           <button class="season-name" data-collapse="${key}" aria-expanded="${!collapsed}">
-            <span class="chev">▾</span>
+            <span class="chev" aria-hidden="true"></span>
             <b>Episodes ${from}–${to}</b>
           </button>
           <span class="season-meta">
@@ -540,7 +540,7 @@
       const el = document.getElementById(id);
       if (el) el.textContent = v;
     };
-    set("figWatched", done);
+    Motion.count(document.getElementById("figWatched"), done);
     set("figLeft", total - done);
     set("figTotal", total);
     set("ringLabel", Math.round(pct) + "%");
@@ -640,7 +640,7 @@
           <h3>Filler in ${esc(show.title)}</h3>
           <p>${marked} of ${total} marked. Marked episodes leave the count entirely.</p>
         </div>
-        <button class="filler-close" aria-label="Close">✕</button>
+        <button class="filler-close" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
       </div>
 
       <div class="filler-tools">
@@ -809,6 +809,7 @@
       const now = Store.toggle(...ref);
       ep.classList.toggle("done", now);
       ep.setAttribute("aria-pressed", String(now));
+      Motion.tick(ep.querySelector(".ep-tick"), now);
       refreshCounters();
       return;
     }
@@ -943,7 +944,7 @@
     const on = ongoingNow();
     btn.classList.toggle("active", on);
     btn.setAttribute("aria-pressed", String(on));
-    btn.textContent = on ? "◉ Ongoing" : "Mark ongoing";
+    btn.textContent = on ? "Still airing" : "Mark as airing";
     btn.title = on
       ? "Marked as still releasing - click to mark finished"
       : "Mark as still releasing";

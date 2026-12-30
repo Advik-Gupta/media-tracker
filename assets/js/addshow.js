@@ -4,7 +4,6 @@
 
   const MODE = document.body.dataset.mode === "anime" ? "anime" : "show";
   const NOUN = MODE === "anime" ? "anime" : "show";
-  const KIND_FLAG = ` -- --kind ${MODE}`;
   const PLACEHOLDER = `${MODE === "anime" ? "Anime" : "Show"} name or TMDB id…`;
 
   const API = "/api";
@@ -30,7 +29,7 @@
   modal.innerHTML = `
     <div class="rnd-head">
       <h3>Add ${NOUN === "anime" ? "an anime" : "a show"}</h3>
-      <button class="rnd-close" aria-label="Close">✕</button>
+      <button class="rnd-close" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     </div>
     <div class="wl-search">
       <input id="addInput" type="text" autocomplete="off" spellcheck="false"
@@ -99,7 +98,7 @@
     hint.textContent = "Searching…";
     results.innerHTML = "";
 
-    if (proxyDown) return offline(q);
+    if (proxyDown) return offline();
 
     if (/^\d+$/.test(q)) {
       let detail = null;
@@ -137,7 +136,7 @@
       proxyDown = true;
     }
 
-    if (!data) return offline(q);
+    if (!data) return offline();
 
     const hits = (data.results || [])
       .filter((d) => d.poster_path || d.first_air_date)
@@ -228,11 +227,19 @@
       </div>`;
   }
 
-  function offline(q) {
-    hint.textContent = proxyDown
-      ? "Live lookup is not available on this host - showing the command instead."
-      : "The seriesgraph API does not allow browser requests, so the search has to run locally.";
-    command(q);
+  function offline() {
+    hint.textContent = "";
+    results.innerHTML = `
+      <div class="add-cmd">
+        <b>Search is not answering</b>
+        <p>The show database could not be reached. Check your connection and try again.</p>
+        <button class="btn sm" type="button" data-retry>Try again</button>
+      </div>`;
+    results.querySelector("[data-retry]").addEventListener("click", () => {
+      proxyDown = false;
+      lastQuery = "";
+      search(input.value.trim());
+    });
   }
 
   const ONGOING_STATUS = new Set([
@@ -295,7 +302,7 @@
                   ? '<span class="add-preview-wait"><i class="spinner"></i>Seasons…</span>'
                   : `${seasonList.length ? `<span>${seasonList.length} season${seasonList.length === 1 ? "" : "s"}</span>` : ""}
                      ${epCount ? `<span>${epCount} episodes</span>` : ""}
-                     ${ongoing ? '<span class="live">◉ Still releasing</span>' : status ? `<span>${esc(status)}</span>` : ""}`
+                     ${ongoing ? '<span class="live">Still airing</span>' : status ? `<span>${esc(status)}</span>` : ""}`
               }
             </p>
             ${overview ? `<p class="add-preview-overview">${esc(overview)}</p>` : ""}
@@ -335,7 +342,7 @@
     }
 
     if (!Array.isArray(seasons) || !seasons.length) {
-      command(d.name, id, mount);
+      noEpisodes(d, mount);
       return;
     }
 
@@ -370,26 +377,21 @@
     });
   }
 
-  function command(name, id, mount) {
-    const box = mount || results;
-    box.innerHTML = `
+  /* The source lists the show but has no episodes for it, so there is
+     nothing to track yet. Say so, and offer the reference list instead. */
+  function noEpisodes(d, mount) {
+    const id = String(d.id);
+    const saved = UserVault.hasWish(id);
+    mount.innerHTML = `
       <div class="add-cmd">
-        <p>Run this, then reload:</p>
-        <code>npm run series add ${id ? id : `&quot;${esc(name)}&quot;`}${KIND_FLAG} &amp;&amp; npm run build</code>
-        <button class="btn btn-accent sm" id="addCopy">Copy command</button>
+        <b>No episode data for this one yet</b>
+        <p>The episode source knows ${esc(d.name)} but has not listed its episodes, so there is nothing to tick off. That usually fills in later.</p>
+        <button class="btn btn-accent sm" type="button" data-wish ${saved ? "disabled" : ""}>${saved ? "Saved to My List" : "Save to My List for later"}</button>
       </div>`;
-    const copy = box.querySelector("#addCopy");
-    copy.addEventListener("click", async () => {
-      const text = `npm run series add ${id ? id : `"${name}"`}${KIND_FLAG} && npm run build`;
-      try {
-        await navigator.clipboard.writeText(text);
-        copy.textContent = "Copied";
-      } catch (e) {
-        copy.textContent = "Select it above";
-      }
-      setTimeout(() => {
-        copy.textContent = "Copy command";
-      }, 1800);
+    mount.querySelector("[data-wish]").addEventListener("click", () => {
+      UserVault.addWish(d, MODE);
+      if (typeof toast === "function") toast(`Saved ${d.name} to My List`);
+      noEpisodes(d, mount);
     });
   }
 })();

@@ -35,11 +35,15 @@
 - **Personal shows & anime vault** - search any series and add it; each visitor's additions live only in their own browser (or account), never on the shared site
 - **Dynamic show pages** - episode grids are fetched on demand rather than baked at build time, so an added show is fully interactive immediately
 - **Movie detail pages** - ratings, cast, director and plot fetched from OMDb on arrival, with a plain "no details found" fallback for titles it doesn't have
-- **Progress tracking** - per-episode and per-film watched state, filler marking, seasons markable as not worth watching, an ongoing/hiatus override, drag-to-reorder carousels, and archive/hide - automatic or manual
-- **Make your own universes and lists** - **+ New universe / + New list** on the home page, then search any film or series to add it; reorder, rename, or delete them later. Built-in universes can be edited too: remove titles, add your own, or move a title from one universe to another (with undo, and a reset back to the original). Everything is stored with your progress, so it syncs with an account and travels in backups
+- **Progress tracking** - per-episode and per-film watched state, filler marking, seasons markable as not worth watching, an ongoing/hiatus override, and archive/hide - automatic or manual
+- **Up next** - the next film or episode of everything you are part-way through, at the top of each library, tickable from there
+- **Drag between sections** - pick a card up (press and hold on a phone) and drop it in Lists, Movie universes or Artists, or on the bar that appears while you hold it. The card's menu makes the same moves without dragging, and every move can be undone
+- **Your rating and a note** - five stars and a private note on any film, shown on posters and usable as a sort
+- **Make your own universes, lists and artists** - **New universe / New list / New artist** on the home page, then search any film or series to add it; reorder, rename, or delete them later. Built-in universes can be edited too: remove titles, add your own, or move a title from one universe to another (with undo, and a reset back to the original). Everything is stored with your progress, so it syncs with an account and travels in backups
 - **My List, for shows and anime too** - save a title by name as a reference (poster, year, blurb) without adding it; promote it to a tracked show whenever you actually decide to
 - **Hold Tab to switch libraries** - hold it for about three seconds anywhere to cycle Movies → Shows → Anime; a quick tap still behaves as normal keyboard navigation
-- **Analytics** - completion by universe, total runtime logged, best- and worst-rated episodes with the show and episode name attached
+- **Surprise me** - a random unwatched pick, narrowed by length, genre or where it comes from
+- **Analytics** - a calendar of what you watched and when, completion by universe, total runtime logged, best- and worst-rated episodes with the show and episode name attached
 - **Films by country** - an interactive world map linking into per-country lists
 - **Share a list** - build a named list of films and hand it out with a short code or a link; no account needed on either end, and a received list can be saved for later
 - **Installable (PWA)** - add it to your phone's home screen for an app-like, full-screen experience with basic offline support for pages you've already opened
@@ -58,7 +62,7 @@ Copy `.env.example` to `.env` and fill in the two Supabase values if you want ac
 
 ## Design
 
-Dark is the default; the toggle in the top bar switches to light and the choice is remembered. Each library has its own look, defined in `assets/css/libraries.css`: Movies is a cinema marquee (amber, condensed poster type, a ticket), Shows is a broadcast screen (cool tones, channel readout, colour bars), and Anime is Japanese-inspired (indigo and vermilion, Mincho type, a wave crest, drifting petals that can be turned off in the footer). Moving between libraries plays a matching transition. `Cmd/Ctrl+K` or `/` opens search across every library and page. On phones the library switcher is a bottom tab bar and dialogs open as bottom sheets.
+Dark is the default; the toggle in the top bar switches to light and the choice is remembered. Each library has its own look, defined in `assets/css/libraries.css`: Movies is a cinema marquee (amber, a row of marquee lights), Shows is a broadcast screen (cool tones, a strip of colour bars), and Anime is Japanese-inspired (indigo and vermilion, Mincho type, a wave crest, drifting petals that can be turned off in the footer). Everything is set in Hanken Grotesk; anime headings add Shippori Mincho. Moving between libraries plays a matching transition. Movement elsewhere (cards re-sorting, ticks, meters) uses GSAP, bundled in `assets/js/vendor/`, and switches off when the system asks for reduced motion. `Cmd/Ctrl+K` or `/` opens search across every library and page. On phones the library switcher is a bottom tab bar and dialogs open as bottom sheets.
 
 ## Layout
 
@@ -76,11 +80,15 @@ assets/
   css/
     base.css                  design tokens, shared components, light and dark themes
     libraries.css             the Movies, Shows and Anime looks (palette, type, motifs, transitions)
-    home/tracker/series/analytics.css   one stylesheet per page family
+    home/tracker/series/analytics/manage.css   one stylesheet per page family
   img/brand/                  logo and the anime crest
   js/
     store.js                  durable progress, shared across every page
     modes.js                  library switcher, phone tab bar, theme toggle, search palette, petals
+    motion.js                 every animation, on top of GSAP; the site works without it
+    carddrag.js               dragging home cards within and between sections
+    journal.js                your rating and note
+    myuniverses.js, uniedit.js    universes, lists and artists you make or edit
     arcs.js                   story arcs on anime pages and the episode tooltip
     home.js, tracker.js       vault grids and per-universe tracking UI
     uservault.js              the per-visitor shows/anime vault (local storage)

@@ -170,7 +170,24 @@
     return [SEEN_BUCKET, entry.title.toLowerCase().trim()];
   }
 
+  /* Sort and filter choices are kept between visits. */
+  const PREF_KEY = "mediavault.mylist.view";
   const wlState = { sort: "added", genre: "", status: "all", open: null };
+  try {
+    const saved = JSON.parse(localStorage.getItem(PREF_KEY) || "{}");
+    if (saved.sort) wlState.sort = saved.sort;
+    if (saved.status) wlState.status = saved.status;
+  } catch {}
+  function changed() {
+    try {
+      localStorage.setItem(
+        PREF_KEY,
+        JSON.stringify({ sort: wlState.sort, status: wlState.status }),
+      );
+    } catch {}
+    Store.touch();
+    render();
+  }
 
   function filmKeyOf(e) {
     if (e.film) return e.film;
@@ -264,6 +281,7 @@
     year: (a, b) => String(b.d.year).localeCompare(String(a.d.year)),
     rating: (a, b) => (b.d.rating ?? -1) - (a.d.rating ?? -1),
     runtime: (a, b) => (a.d.mins || 1e9) - (b.d.mins || 1e9),
+    mine: (a, b) => Journal.stars(refOf(b.e)) - Journal.stars(refOf(a.e)),
   };
 
   function wlRows() {
@@ -275,8 +293,8 @@
       if (wlState.status === "unwatched" && done) return false;
       return true;
     });
-    const cmp = WL_SORTS[wlState.sort] || WL_SORTS.added;
-    return wlState.sort === "added" ? filtered : filtered.slice().sort(cmp);
+    if (wlState.sort === "added") return filtered.reverse();
+    return filtered.sort(WL_SORTS[wlState.sort] || WL_SORTS.added);
   }
 
   /* ---------- controls ---------- */
@@ -294,69 +312,56 @@
       (a, b) => counts[b] - counts[a] || a.localeCompare(b),
     );
 
-    const chip = (attr, k, label, on) =>
-      `<button class="chip${on ? " active" : ""}" data-${attr}="${esc(k)}">${label}</button>`;
+    const SORTS = [
+      ["added", "Newest first"],
+      ["title", "Title"],
+      ["year", "Year"],
+      ["rating", "IMDb rating"],
+      ["mine", "Your rating"],
+      ["runtime", "Shortest"],
+    ];
+    const STATUS = [
+      ["all", "All"],
+      ["unwatched", "Not seen"],
+      ["watched", "Seen"],
+    ];
 
     box.hidden = !all.length;
     box.innerHTML = `
-      <div class="wl-bar">
-        <div class="wl-bar-group" role="group" aria-label="Sort">
-          <span class="filter-label">Sort</span>
-          <div class="chips">
-            ${[
-              ["added", "Added"],
-              ["title", "Title"],
-              ["year", "Year"],
-              ["rating", "Rating"],
-              ["runtime", "Shortest"],
-            ]
-              .map(([k, l]) => chip("sort", k, l, wlState.sort === k))
-              .join("")}
-          </div>
-        </div>
-        <div class="wl-bar-group" role="group" aria-label="Status">
-          <span class="filter-label">Show</span>
-          <div class="chips">
-            ${[
-              ["all", "All"],
-              ["unwatched", "Not seen"],
-              ["watched", "Seen"],
-            ]
-              .map(([k, l]) => chip("status", k, l, wlState.status === k))
-              .join("")}
-          </div>
-        </div>
-        ${
-          genres.length
-            ? `<label class="wl-bar-group wl-genre">
-                 <span class="filter-label">Genre</span>
-                 <select data-genre-select aria-label="Filter by genre">
-                   <option value="">Any genre</option>
-                   ${genres
-                     .map(
-                       (g) =>
-                         `<option value="${esc(g)}"${wlState.genre === g ? " selected" : ""}>${esc(g)} (${counts[g]})</option>`,
-                     )
-                     .join("")}
-                 </select>
-               </label>`
-            : ""
-        }
-        <p class="wl-shown">${rows.length} shown${
-          wlState.genre || wlState.status !== "all" ? ` of ${all.length}` : ""
-        }</p>
-      </div>`;
+      <div class="viewswitch" role="group" aria-label="Show">
+        ${STATUS.map(
+          ([k, l]) =>
+            `<button data-status="${k}" class="${wlState.status === k ? "active" : ""}" aria-pressed="${wlState.status === k}">${l}</button>`,
+        ).join("")}
+      </div>
+      <label class="pick"><span>Sort</span>
+        <select data-sort-select aria-label="Sort">
+          ${SORTS.map(([k, l]) => `<option value="${k}"${wlState.sort === k ? " selected" : ""}>${l}</option>`).join("")}
+        </select></label>
+      ${
+        genres.length
+          ? `<label class="pick"><span>Genre</span>
+               <select data-genre-select aria-label="Filter by genre">
+                 <option value="">Any</option>
+                 ${genres
+                   .map(
+                     (g) =>
+                       `<option value="${esc(g)}"${wlState.genre === g ? " selected" : ""}>${esc(g)} (${counts[g]})</option>`,
+                   )
+                   .join("")}
+               </select></label>`
+          : ""
+      }
+      <p class="wl-shown">${rows.length}${rows.length === all.length ? "" : ` of ${all.length}`} ${all.length === 1 ? "film" : "films"}</p>`;
 
-    box.querySelectorAll("[data-sort]").forEach((b) =>
-      b.addEventListener("click", () => {
-        wlState.sort = b.dataset.sort;
-        render();
-      }),
-    );
+    box.querySelector("[data-sort-select]").addEventListener("change", (e) => {
+      wlState.sort = e.target.value;
+      changed();
+    });
     box.querySelectorAll("[data-status]").forEach((b) =>
       b.addEventListener("click", () => {
         wlState.status = b.dataset.status;
-        render();
+        changed();
       }),
     );
     const gs = box.querySelector("[data-genre-select]");
@@ -370,12 +375,21 @@
   /* ---------- grid ---------- */
 
   const CHECK_SVG =
-    '<svg viewBox="0 0 14 14"><path d="M2 7.5 5.5 11 12 3.5"/></svg>';
+    '<svg viewBox="0 0 14 14" aria-hidden="true"><path d="M2 7.5 5.5 11 12 3.5"/></svg>';
 
+  let painted = false;
   function render() {
+    if (painted) return Motion.flip(el.list, draw);
+    draw();
+    if (!el.list.children.length) return;
+    painted = true;
+    Motion.enter([...el.list.children].filter((n) => Motion.inView(n, 0)));
+  }
+
+  function draw() {
     const list = Store.watchlist();
     el.count.textContent = list.length
-      ? `${list.filter((e) => Store.has(...refOf(e))).length} / ${list.length} watched`
+      ? `${list.filter((e) => Store.has(...refOf(e))).length} of ${list.length} seen`
       : "";
     el.empty.hidden = list.length > 0;
 
@@ -387,13 +401,12 @@
         const watched = Store.has(...refOf(e));
         const home = e.uni ? UNI[e.uni] || null : null;
         return `
-      <article class="pcard wl-card${watched ? " done" : ""}" data-i="${i}" tabindex="0" role="button"
+      <article class="pcard wl-card${watched ? " done" : ""}" data-i="${i}" data-flip="${esc(idOf(e))}" tabindex="0" role="button"
                aria-label="${esc(e.title)} - open details"
                style="--rc:${home ? home.accent : "var(--accent)"}">
         <div class="pcard-poster${d.poster ? "" : " ph"}">
           <span class="ph-init">${esc(initials(e.title))}</span>
           ${d.poster ? `<img src="${esc(d.poster)}" alt="" loading="lazy" decoding="async" onerror="this.closest('.pcard-poster').classList.add('ph');this.remove();">` : ""}
-          <span class="stamp">Seen</span>
         </div>
         <button class="tl-check" data-act="toggle" aria-label="${watched ? "Mark not seen" : "Mark seen"}">${CHECK_SVG}</button>
         <div class="pcard-body">
@@ -401,13 +414,15 @@
           <p class="pcard-meta">
             <span>${esc(d.year || "")}${d.mins ? ` · ${fmtRuntime(d.mins)}` : ""}</span>
             ${d.rating != null ? `<b>${d.rating.toFixed(1)}</b>` : ""}
+            ${Journal.mark(refOf(e))}
           </p>
         </div>
       </article>`;
       })
       .join("");
 
-    if (wlState.open && !el.sheet.hidden) paintSheet();
+    const typing = document.activeElement && document.activeElement.tagName === "TEXTAREA";
+    if (wlState.open && !el.sheet.hidden && !typing && !rating) paintSheet();
   }
 
   /* ---------- sheet ---------- */
@@ -421,7 +436,9 @@
     const e = Store.watchlist()[i];
     if (!e) return;
     wlState.open = idOf(e);
+    opener = document.activeElement;
     paintSheet();
+    el.sheet.scrollTop = 0;
     el.sheetBackdrop.hidden = false;
     el.sheet.hidden = false;
     requestAnimationFrame(() => {
@@ -430,8 +447,11 @@
     });
   }
 
+  let opener = null;
+  let rating = false;
   function closeSheet() {
     wlState.open = null;
+    if (opener && opener.isConnected) opener.focus({ preventScroll: true });
     el.sheet.classList.remove("show");
     el.sheetBackdrop.classList.remove("show");
     setTimeout(() => {
@@ -456,7 +476,7 @@
     el.sheet.style.setProperty("--rc", homes[0] ? homes[0].accent : "var(--accent)");
     el.sheetBody.innerHTML = `
       <div class="sheet-hero${d.poster ? "" : " ph"}">
-        ${d.poster ? `<img src="${esc(d.poster)}" alt="" onerror="this.parentNode.classList.add('ph');this.remove();">` : ""}
+        ${d.poster ? `<img class="sheet-back" src="${esc(d.poster)}" alt=""><img class="sheet-art" src="${esc(d.poster)}" alt="" onerror="this.parentNode.classList.add('ph');this.remove();">` : ""}
       </div>
       <div class="sheet-inner">
         <div class="sheet-tags">
@@ -465,6 +485,14 @@
         </div>
         <h2>${esc(e.title)}</h2>
         <p class="sheet-sub">${[d.year, d.rated, d.mins ? fmtRuntime(d.mins) : ""].filter(Boolean).map(esc).join(" · ")}</p>
+
+        <div class="sheet-actions">
+          <button class="btn ${watched ? "" : "btn-accent"}" data-sheet="toggle">${watched ? "Mark as not seen" : "Mark as seen"}</button>
+          ${d.key ? `<a class="btn" href="pages/movies/view.html?film=${esc(d.key)}">Cast and details</a>` : ""}
+          ${d.imdbID ? `<a class="btn btn-ghost" href="https://www.imdb.com/title/${esc(d.imdbID)}/" target="_blank" rel="noopener">IMDb ↗</a>` : ""}
+        </div>
+
+        ${Journal.block(refOf(e))}
 
         ${
           d.rating != null || d.rt || d.mc
@@ -489,12 +517,6 @@
           ${fact("Awards", d.awards)}
           ${fact("Added", e.added ? fmtDate(new Date(e.added).toISOString().slice(0, 10)) : "")}
         </dl>
-
-        <div class="sheet-actions">
-          <button class="btn ${watched ? "" : "btn-accent"}" data-sheet="toggle">${watched ? "Mark as not seen" : "Mark as seen"}</button>
-          ${d.key ? `<a class="btn" href="pages/movies/view.html?film=${esc(d.key)}">Full details</a>` : ""}
-          ${d.imdbID ? `<a class="btn btn-ghost" href="https://www.imdb.com/title/${esc(d.imdbID)}/" target="_blank" rel="noopener">IMDb ↗</a>` : ""}
-        </div>
 
         ${
           homes.length
@@ -525,6 +547,11 @@
         </div>
       </div>`;
     el.sheet.scrollTop = scroll;
+    Journal.bind(el.sheetBody, refOf(e), () => {
+      rating = true;
+      draw();
+      rating = false;
+    });
   }
 
   function pickFor(e, d) {
@@ -551,7 +578,8 @@
     if (!e) return;
     if (act.dataset.sheet === "toggle") {
       Store.toggle(...refOf(e));
-      render();
+      draw();
+      paintSheet();
     } else if (act.dataset.sheet === "remove") {
       const snapshot = { ...e };
       Store.watchlistRemove(i);
@@ -603,8 +631,13 @@
     if (ev.target.closest('[data-act="toggle"]')) {
       ev.stopPropagation();
       const e = Store.watchlist()[i];
-      if (e) Store.toggle(...refOf(e));
-      render();
+      if (!e) return;
+      const now = Store.toggle(...refOf(e));
+      if (wlState.status !== "all" || wlState.sort === "mine") return render();
+      card.classList.toggle("done", now);
+      Motion.tick(card.querySelector(".tl-check"), now);
+      const list = Store.watchlist();
+      el.count.textContent = `${list.filter((x) => Store.has(...refOf(x))).length} of ${list.length} seen`;
       return;
     }
     openSheet(i);

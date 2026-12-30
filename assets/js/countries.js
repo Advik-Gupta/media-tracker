@@ -3,20 +3,21 @@
   if (!holder) return;
 
   const listed = Object.entries(COUNTRIES).filter(([, c]) => c.list);
-  const liveCodes = listed.map(([code]) => code);
 
   const listEl = document.getElementById("countryList");
   const entries = Object.entries(COUNTRIES).sort((a, b) =>
     a[1].name.localeCompare(b[1].name),
   );
-  listEl.innerHTML = entries
+  listEl.innerHTML = [...entries]
+    /* Countries with a list first; the rest are only names for now. */
+    .sort((a, b) => !!b[1].list - !!a[1].list)
     .map(
       ([code, c]) => `
     <li class="ctry-item${c.list ? "" : " off"}">
       ${
         c.list
           ? `<a href="${pagePath('list', c.list)}"><b>${c.name}</b>${c.note ? `<small>${c.note}</small>` : ""}</a>`
-          : `<span><b>${c.name}</b><small>No list yet</small></span>`
+          : `<span><b>${c.name}</b></span>`
       }
     </li>`,
     )

@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <base href="../" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="color-scheme" content="dark light" />
     <style>@view-transition { navigation: auto; }</style>
     <meta name="theme-color" content="#121110" />
@@ -31,20 +31,20 @@
     </script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Fjalla+One&family=Inter:wght@400;450;500;600;650;700&family=Agdasima:wght@400;700&family=Shippori+Mincho:wght@500;700&display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400..700&family=Shippori+Mincho:wght@500;700&display=swap" rel="stylesheet" />
     <link rel="manifest" href="manifest.json" />
     <link rel="apple-touch-icon" href="assets/img/pwa/apple-touch-icon.png" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="Media Vault" />
-    <link rel="stylesheet" href="assets/css/libraries.css?v=1723bbfb" />
+    <link rel="stylesheet" href="assets/css/libraries.css?v=1d31e761" />
 
     <title>Anime - Media Vault</title>
     <meta name="description" content="Track your progress through every film and television universe you care about." />
-    <link rel="stylesheet" href="assets/css/base.css?v=49bdc19b" />
+    <link rel="stylesheet" href="assets/css/base.css?v=b175ee6c" />
     <link rel="stylesheet" href="assets/css/universes.css?v=bf467d08" />
-    <link rel="stylesheet" href="assets/css/home.css?v=24921612" />
+    <link rel="stylesheet" href="assets/css/home.css?v=55445341" />
     <link rel="icon" href="assets/img/brand/logo.svg" type="image/svg+xml" />
   </head>
   <body data-mode="anime">
@@ -58,55 +58,57 @@
           <span class="topbar-spacer"></span>
           <span id="acctChip"></span>
           <a class="nav-link" href="pages/anime/mylist.html">My List</a>
-          <button class="nav-link" id="ongoingBtn" aria-pressed="false" hidden>◉ Ongoing</button>
           <button class="btn btn-accent" id="addShow">+ Add anime</button>
         </div>
       </header>
 
-      <section class="hero wrap">
-        <div class="hero-art hero-emblem" aria-hidden="true"></div>
-        <p class="eyebrow reveal">Anime vault</p>
-        <h1 class="reveal" style="--d:60ms">
-          Anime,<br /><span class="hero-accent">episode by episode.</span>
-        </h1>
-        <p class="lede reveal" style="--d:130ms">
-          Every series tracked episode by episode, with its ratings laid out season
-          by season. Progress is stored locally, the same as everywhere else.
-        </p>
+      <section class="hero home-hero wrap">
+        <h1 class="reveal">Anime</h1>
+        <dl class="hero-stats reveal">
+          <div class="hstat"><dt>series</dt><dd id="hsUniverses">0</dd></div>
+          <div class="hstat"><dt>episodes</dt><dd id="hsTitles">0</dd></div>
+          <div class="hstat"><dt>watched</dt><dd id="hsWatched">0</dd></div>
+          <div class="hstat"><dt>left</dt><dd id="hsHours">0</dd></div>
+        </dl>
+        <p class="lede first-run" id="firstRun" hidden>Add a series and tick episodes as you go. The next episode of whatever you are watching waits here.</p>
+      </section>
 
-        <div class="hero-stats reveal" style="--d:200ms">
-          <div class="hstat"><b id="hsUniverses">0</b><span>series</span></div>
-          <div class="hstat"><b id="hsTitles">0</b><span>episodes</span></div>
-          <div class="hstat"><b id="hsWatched">0</b><span>marked watched</span></div>
-          <div class="hstat"><b id="hsHours">-</b><span>episodes left</span></div>
-        </div>
+      <section class="wrap up-next" id="upNext" aria-label="Up next" hidden>
+        <h2 class="up-next-title">Up next</h2>
+        <div class="next-track"></div>
       </section>
 
 
-      <section class="wrap section" id="lists">
-        <div class="section-bar reveal">
+      <section class="wrap section" id="lists" data-section="collection">
+        <div class="section-bar">
           <h2 data-kana="一覧">Lists</h2>
-          <input class="section-search" type="search" data-search="collection"
-                 placeholder="Search lists…" aria-label="Search lists" />
+          <label class="section-find">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
+            <input class="section-search" type="search" data-search="collection"
+                   placeholder="Search lists" aria-label="Search lists" />
+          </label>
           <div class="carousel-nav">
-            <button class="cbtn" data-car="collection" data-dir="-1" aria-label="Previous">‹</button>
+            <button class="cbtn" data-car="collection" data-dir="-1" aria-label="Previous"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
             <span class="cpage" data-page="collection">1 / 1</span>
-            <button class="cbtn" data-car="collection" data-dir="1" aria-label="Next">›</button>
+            <button class="cbtn" data-car="collection" data-dir="1" aria-label="Next"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
           </div>
         </div>
         <div class="carousel" data-track="collection"><div class="carousel-inner" id="collectionGrid"></div></div>
         <p class="no-results" data-empty="collection" hidden>Nothing matches that search.</p>
       </section>
 
-      <section class="wrap section" id="anime">
-        <div class="section-bar reveal">
-          <h2 data-kana="">Anime universes</h2>
-          <input class="section-search" type="search" data-search="anime"
-                 placeholder="Search anime universes…" aria-label="Search anime universes" />
+      <section class="wrap section" id="anime" data-section="anime">
+        <div class="section-bar">
+          <h2 data-kana="私の棚">Your anime</h2>
+          <label class="section-find">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
+            <input class="section-search" type="search" data-search="anime"
+                   placeholder="Search your anime" aria-label="Search your anime" />
+          </label>
           <div class="carousel-nav">
-            <button class="cbtn" data-car="anime" data-dir="-1" aria-label="Previous">‹</button>
+            <button class="cbtn" data-car="anime" data-dir="-1" aria-label="Previous"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
             <span class="cpage" data-page="anime">1 / 1</span>
-            <button class="cbtn" data-car="anime" data-dir="1" aria-label="Next">›</button>
+            <button class="cbtn" data-car="anime" data-dir="1" aria-label="Next"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
           </div>
         </div>
         <div class="carousel" data-track="anime"><div class="carousel-inner" id="animeGrid"></div></div>
@@ -122,15 +124,17 @@
       </footer>
     </div>
 
+    <script src="assets/js/vendor/gsap.min.js?v=93bb9d97"></script>
+    <script src="assets/js/motion.js?v=7afa1f45"></script>
     <script src="assets/js/config.js?v=d5b16589"></script>
-    <script src="assets/js/store.js?v=eff81f32"></script>
+    <script src="assets/js/store.js?v=3430014e"></script>
     <script src="assets/js/cloud.js?v=86fc6f90"></script>
-    <script src="assets/js/uservault.js?v=d7fb5efb"></script>
+    <script src="assets/js/uservault.js?v=d1d4561f"></script>
     <script src="assets/js/data/merges.js?v=cecf1ad9"></script>
     <script src="assets/js/data/series/_counts.js?v=82fe4d27"></script>
-    <script src="assets/js/lightbox.js?v=d5f48017"></script>
+    <script src="assets/js/lightbox.js?v=470f7c13"></script>
     <script src="assets/js/data/_films.js?v=c39e0f8a"></script>
-    <script src="assets/js/modes.js?v=d5a9e85d"></script>
+    <script src="assets/js/modes.js?v=7c95b4f2"></script>
     <script src="assets/js/data/universes.js?v=66e64e19"></script>
     <script src="assets/js/data/collections.js?v=c20e8ffd"></script>
     <script src="assets/js/data/countries.js?v=bd736471"></script>
@@ -154,8 +158,9 @@
     <script src="assets/js/data/jujutsukaisen.js?v=4e27067c"></script>
     <script src="assets/js/data/dororo.js?v=535928b2"></script>
     <script src="assets/js/data/topanime.js?v=dd65b7d6"></script>
-    <script src="assets/js/home.js?v=52447bbe"></script>
-    <script src="assets/js/addshow.js?v=b785694f"></script>
+    <script src="assets/js/carddrag.js?v=b7d0a4aa"></script>
+    <script src="assets/js/home.js?v=fb27770b"></script>
+    <script src="assets/js/addshow.js?v=1cc1a10f"></script>
     <script src="assets/js/account.js?v=8a75cf76"></script>
   </body>
 </html>

@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <% if (base) { %><base href="<%= base %>" /><% } %>
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <%- include("partials/head") %>
     <title><%= u.name %> - Media Vault</title>
     <meta name="description" content="<%= u.page.desc %>" />
@@ -31,44 +31,26 @@
         </div>
       </header>
 
-      <section class="hero wrap">
-        <p class="eyebrow reveal"><%= u.page.eyebrow %></p>
-        <h1 class="reveal" style="--d:60ms">
-          <%= u.page.h1a %><br /><span class="hero-accent"><%= u.page.h1b %></span>
-        </h1>
-        <p class="lede reveal" style="--d:130ms"><%= u.page.lede %></p>
-      </section>
+      <%- include("partials/uni-head", { u }) %>
 
       <div class="controls">
         <div class="progress-rail"><i id="progressRail"></i></div>
         <div class="wrap ctrl-summary">
-          <div class="ring-wrap">
-            <svg class="ring" viewBox="0 0 44 44" aria-hidden="true">
-              <circle class="ring-bg" cx="22" cy="22" r="19" />
-              <circle class="ring-fg" cx="22" cy="22" r="19" id="ringFg" />
-            </svg>
-            <span class="ring-label" id="ringLabel">0%</span>
-          </div>
-          <div class="summary-figures">
-            <div class="figure"><b id="figWatched">0</b><span>watched</span></div>
-            <div class="figure"><b id="figTotal">0</b><span>episodes</span></div>
-            <div class="figure"><b id="figLeft">0</b><span>remaining</span></div>
-            <div class="figure"><b id="figTime">0h</b><span>left to watch</span></div>
-          </div>
-          <span class="topbar-spacer"></span>
+          <%- include("partials/progress", { unit: "episodes" }) %>          <span class="topbar-spacer"></span>
           <div class="ctrl-buttons">
-            <button class="btn btn-ghost" id="markOngoing" aria-pressed="false">Mark ongoing</button>
+            <button class="btn" id="markOngoing" aria-pressed="false">Mark as airing</button>
             <div class="ctrl-menu">
-              <button class="btn btn-ghost" id="viewMenuBtn" aria-haspopup="true" aria-expanded="false">View <span aria-hidden="true">▾</span></button>
+              <button class="btn" id="viewMenuBtn" aria-haspopup="true" aria-expanded="false">View <span class="chev" aria-hidden="true"></span></button>
               <div class="ctrl-menu-panel" id="viewMenuPanel" hidden>
                 <button type="button" class="switch" id="absNum" role="switch" aria-checked="false" hidden title="Number episodes 1 to the end and show them as one list, ignoring seasons"><span class="switch-track"><span class="switch-knob"></span></span><span>Continuous episodes</span></button>
                 <button type="button" class="switch on" id="arcsView" role="switch" aria-checked="true" hidden title="Show arc lines in the episode list"><span class="switch-track"><span class="switch-knob"></span></span><span>Arc lines</span></button>
                 <button class="btn btn-ghost" id="hideWatched" aria-pressed="false">Hide watched</button>
                 <button class="btn btn-ghost" id="denseView" aria-pressed="false" title="Ratings only">Compact tiles</button>
                 <button class="btn btn-ghost" id="collapseAll">Collapse all</button>
+                <button class="btn btn-ghost danger" id="resetShow">Clear all progress</button>
               </div>
             </div>
-            <button class="btn btn-ghost danger" id="resetShow">Reset</button>
+
           </div>
         </div>
       </div>
@@ -95,7 +77,7 @@
       </footer>
     </div>
 
-    <script src="assets/js/config.js"></script>
+    <%- include("partials/motion") %>    <script src="assets/js/config.js"></script>
     <script src="assets/js/store.js"></script>
     <script src="assets/js/cloud.js"></script>
     <script src="assets/js/data/merges.js"></script>

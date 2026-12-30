@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <% if (base) { %><base href="<%= base %>" /><% } %>
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <%- include("partials/head") %>
     <title>My List - <%= vault.title %> - Media Vault</title>
     <meta name="description" content="Shows and anime you mean to get to, kept as a reference until you decide." />
@@ -26,15 +26,10 @@
         </div>
       </header>
 
-      <section class="hero wrap">
-        <p class="eyebrow reveal">My List &middot; <%= vault.title %></p>
-        <h1 class="reveal" style="--d:60ms">
-          Worth a look,<br /><span class="hero-accent">not worth deciding on yet.</span>
-        </h1>
-        <p class="lede reveal" style="--d:130ms">
-          Type a name to save it here as a reference - poster, year and a blurb, nothing
-          more. It does not join your <%= vault.noun %> until you say so.
-        </p>
+      <section class="hero wrap list-head">
+        <h1 class="reveal">My List</h1>
+        <p class="lede reveal"><%= vault.title %> to look into later. Nothing here counts towards your <%= vault.noun %> until you add it.</p>
+
 
         <div class="wl-search reveal" style="--d:200ms">
           <input id="wishInput" type="text" autocomplete="off" spellcheck="false"
@@ -59,7 +54,7 @@
       </footer>
     </div>
 
-    <script src="assets/js/config.js"></script>
+    <%- include("partials/motion") %>    <script src="assets/js/config.js"></script>
     <script src="assets/js/store.js"></script>
     <script src="assets/js/cloud.js"></script>
     <script src="assets/js/uservault.js"></script>

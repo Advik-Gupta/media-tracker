@@ -128,9 +128,65 @@ const Store = (() => {
     listeners.forEach((fn) => fn(cache.data, {}));
   }
 
+  /* When something was ticked, so home can order by recency and Analytics can
+     show activity. Bookkeeping buckets (flags, filler...) are not viewing. */
+  const SEEN_AT = "__seenAt";
+  const BULK = 40;
+  const isViewing = (bucket) =>
+    !bucket.startsWith("__") ||
+    bucket === SHARED_BUCKET ||
+    bucket.startsWith("__seen_");
+
+  function stamp(refs, value) {
+    const mine = refs.filter(([b]) => isViewing(b));
+    if (!mine.length) return;
+    const map = cache.data[SEEN_AT] || (cache.data[SEEN_AT] = {});
+    /* Filling in a whole back catalogue is not an evening of watching. */
+    const log = value && mine.length <= BULK;
+    const now = Date.now();
+    mine.forEach(([b, id]) => {
+      const k = `${b}|${id}`;
+      if (log) map[k] = map[k] || now;
+      else if (!value) delete map[k];
+    });
+  }
+
   return {
     get(bucket) {
       return cache.data[bucket] || {};
+    },
+
+    seenAt(bucket, id) {
+      const m = cache.data[SEEN_AT];
+      return (m && m[`${bucket}|${id}`]) || 0;
+    },
+
+    /* [{ bucket, id, at }] newest first. */
+    seenLog() {
+      return Object.entries(cache.data[SEEN_AT] || {})
+        .map(([k, at]) => {
+          const i = k.indexOf("|");
+          return { bucket: k.slice(0, i), id: k.slice(i + 1), at };
+        })
+        .sort((a, b) => b.at - a.at);
+    },
+
+    /* Your own rating (1-5) and note for a title, keyed like its tick. */
+    verdict(bucket, id) {
+      const m = cache.data.__verdicts;
+      return (m && m[`${bucket}|${id}`]) || {};
+    },
+
+    setVerdict(bucket, id, patch) {
+      const m = cache.data.__verdicts || (cache.data.__verdicts = {});
+      const k = `${bucket}|${id}`;
+      const next = { ...(m[k] || {}), ...patch };
+      if (!next.stars) delete next.stars;
+      if (!next.note) delete next.note;
+      if (Object.keys(next).length) m[k] = next;
+      else delete m[k];
+      commit();
+      return next;
     },
 
     has(bucket, id) {
@@ -142,6 +198,7 @@ const Store = (() => {
       const b = cache.data[bucket] || (cache.data[bucket] = {});
       if (b[id]) delete b[id];
       else b[id] = 1;
+      stamp([[bucket, id]], !!b[id]);
       commit();
       return !!b[id];
     },
@@ -152,10 +209,12 @@ const Store = (() => {
         if (value) b[id] = 1;
         else delete b[id];
       });
+      stamp(refs, value);
       commit();
     },
 
     clearRefs(bucket, refs) {
+      stamp(refs, false);
       delete cache.data[bucket];
       const shared = cache.data[SHARED_BUCKET];
       if (shared)
@@ -430,6 +489,7 @@ const isFuture = (iso) => !!iso && new Date(iso + "T00:00:00") > new Date();
 
 function initReveal(root = document) {
   const els = root.querySelectorAll(".reveal:not(.in)");
+  if (window.Motion) return Motion.reveal([...els]);
   if (!("IntersectionObserver" in window)) {
     els.forEach((el) => el.classList.add("in"));
     return;
