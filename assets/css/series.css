@@ -105,7 +105,7 @@ article.show + article.show { margin-top: 56px; padding-top: 40px; border-top: 1
 .season-meta em { overflow: hidden; text-overflow: ellipsis; font-style: normal; }
 .season-count { margin-left: auto; font-size: 14px; white-space: nowrap; font-variant-numeric: tabular-nums; }
 
-.ep-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(262px, 1fr)); gap: 8px; padding-top: 12px; }
+.ep-grid { --ep-gap: 8px; display: grid; grid-template-columns: repeat(auto-fill, minmax(262px, 1fr)); gap: var(--ep-gap); padding-top: 12px; }
 .season.collapsed .ep-grid, .hide-watched .ep.done { display: none; }
 .ep {
   display: flex;
@@ -149,7 +149,7 @@ article.show + article.show { margin-top: 56px; padding-top: 40px; border-top: 1
 .ep-flag { flex: none; padding: 3px 6px; border-radius: 4px; background: var(--hover-strong); font-size: 12px; line-height: 1; color: var(--muted); }
 .ep.flash { outline: 2px solid var(--gold); outline-offset: 2px; }
 
-.dense .ep-grid { grid-template-columns: repeat(auto-fill, minmax(58px, 1fr)); gap: 6px; }
+.dense .ep-grid { grid-template-columns: repeat(auto-fill, minmax(58px, 1fr)); --ep-gap: 6px; }
 .dense .ep { flex-direction: column; align-items: stretch; gap: 3px; min-height: 0; padding: 5px; }
 .dense :is(.ep-title, .ep-tick) { display: none; }
 .dense .ep-rating { width: auto; }
@@ -220,7 +220,7 @@ article.show + article.show { margin-top: 56px; padding-top: 40px; border-top: 1
   .season-bar.wide { width: 100%; }
   .season-head { gap: 10px; }
   .season-head .season-bar, .season-meta em, .season-meta > span { display: none; }
-  .ep-grid { grid-template-columns: 1fr; gap: 6px; }
+  .ep-grid { --ep-gap: 6px; grid-template-columns: 1fr; }
   .dense .ep-grid { grid-template-columns: repeat(auto-fill, minmax(52px, 1fr)); }
   .filler-modal {
     inset: auto 0 0;
@@ -309,6 +309,7 @@ article.show,
   border-color: var(--teal);
   color: var(--teal);
 }
+.ep.arc-m { position: relative; }
 .arc-edge {
   position: absolute;
   pointer-events: none;
@@ -316,12 +317,13 @@ article.show,
   opacity: 0.6;
   border-radius: 2px;
 }
-.arc-edge.t, .arc-edge.b { left: -5px; right: -5px; height: 2px; }
-.arc-edge.t { top: -6px; }
-.arc-edge.b { bottom: -6px; }
-.arc-edge.l, .arc-edge.r { top: -5px; bottom: -5px; width: 2px; }
-.arc-edge.l { left: -6px; }
-.arc-edge.r { right: -6px; }
+/* The lines run down the middle of the gap between tiles. */
+.arc-edge.t, .arc-edge.b { left: calc(var(--ep-gap) / -2); right: calc(var(--ep-gap) / -2); height: 2px; }
+.arc-edge.l, .arc-edge.r { top: calc(var(--ep-gap) / -2); bottom: calc(var(--ep-gap) / -2); width: 2px; }
+.arc-edge.t { top: calc(var(--ep-gap) / -2 - 1px); }
+.arc-edge.b { bottom: calc(var(--ep-gap) / -2 - 1px); }
+.arc-edge.l { left: calc(var(--ep-gap) / -2 - 1px); }
+.arc-edge.r { right: calc(var(--ep-gap) / -2 - 1px); }
 
 .arcs-modal { width: min(640px, calc(100vw - 32px)); }
 .arcs-modal-body { padding: var(--s3); overflow-y: auto; display: grid; gap: 12px; }

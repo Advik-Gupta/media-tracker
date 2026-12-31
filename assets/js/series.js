@@ -984,6 +984,7 @@
     e.currentTarget.classList.toggle("active", state.hideWatched);
     e.currentTarget.setAttribute("aria-pressed", String(state.hideWatched));
     root.classList.toggle("hide-watched", state.hideWatched);
+    Arcs.decorate(root, DATA.shows);
   });
 
   const viewBtn = document.getElementById("viewMenuBtn");
@@ -1020,6 +1021,7 @@
     e.currentTarget.classList.toggle("active", state.dense);
     e.currentTarget.setAttribute("aria-pressed", String(state.dense));
     root.classList.toggle("dense", state.dense);
+    Arcs.decorate(root, DATA.shows);
   });
 
   on("jumpNext", () => {
